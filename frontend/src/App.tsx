@@ -2,7 +2,10 @@ import { useEffect, useState } from "react";
 import { fetchHealth, type Health } from "./api/health";
 import { t } from "./i18n";
 
-type HealthState = { kind: "checking" } | { kind: "unavailable" } | { kind: "loaded"; health: Health };
+type HealthState =
+  | { kind: "checking" }
+  | { kind: "unavailable" }
+  | { kind: "loaded"; health: Health };
 
 function useHealth(): HealthState {
   const [state, setState] = useState<HealthState>({ kind: "checking" });
@@ -21,7 +24,15 @@ function useHealth(): HealthState {
   return state;
 }
 
-function Row({ label, value, tone }: { label: string; value: string; tone: "ok" | "bad" | "muted" }) {
+function Row({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: string;
+  tone: "ok" | "bad" | "muted";
+}) {
   return (
     <div className="row">
       <dt>{label}</dt>
@@ -35,9 +46,21 @@ function SystemStatus() {
 
   let rows: React.ReactNode;
   if (state.kind === "checking") {
-    rows = <Row label={t("system.server")} value={t("system.checking")} tone="muted" />;
+    rows = (
+      <Row
+        label={t("system.server")}
+        value={t("system.checking")}
+        tone="muted"
+      />
+    );
   } else if (state.kind === "unavailable") {
-    rows = <Row label={t("system.server")} value={t("system.unavailable")} tone="bad" />;
+    rows = (
+      <Row
+        label={t("system.server")}
+        value={t("system.unavailable")}
+        tone="bad"
+      />
+    );
   } else {
     const { health } = state;
     rows = (
@@ -48,13 +71,23 @@ function SystemStatus() {
           value={health.db === "ok" ? t("system.ok") : t("system.error")}
           tone={health.db === "ok" ? "ok" : "bad"}
         />
-        {health.migration && <Row label={t("system.schema")} value={health.migration} tone="muted" />}
+        {health.migration && (
+          <Row
+            label={t("system.schema")}
+            value={health.migration}
+            tone="muted"
+          />
+        )}
       </>
     );
   }
 
   return (
-    <section className="card" aria-labelledby="system-title" data-testid="system-status">
+    <section
+      className="card"
+      aria-labelledby="system-title"
+      data-testid="system-status"
+    >
       <h2 id="system-title">{t("system.title")}</h2>
       <dl>{rows}</dl>
     </section>

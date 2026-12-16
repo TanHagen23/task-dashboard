@@ -11,13 +11,15 @@ import (
 	"os/signal"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	"taskdashboard/internal/clock"
 	"taskdashboard/internal/config"
-	"taskdashboard/internal/httpapi"
+	"taskdashboard/internal/database"
+	"taskdashboard/internal/handler"
 	"taskdashboard/internal/migrate"
+	"taskdashboard/internal/repository"
+	"taskdashboard/internal/router"
 	"taskdashboard/internal/seed"
+	"taskdashboard/internal/service"
 	"taskdashboard/migrations"
 )
 
@@ -43,16 +45,11 @@ func run(cmd string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
-	pool, err := pgxpool.New(ctx, cfg.DatabaseURL)
+	pool, err := database.Connect(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return err
 	}
 	defer pool.Close()
-	pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	if err := pool.Ping(pingCtx); err != nil {
-		return fmt.Errorf("нет связи с БД: %w", err)
-	}
 
 	switch cmd {
 	case "migrate":
@@ -74,11 +71,13 @@ func run(cmd string) error {
 			return err
 		}
 		log.Printf("сид: отделов +%d, пользователей +%d, поручений +%d (уже были: %d), событий +%d",
-			res.Departments, res.Users, res.Orders, res.SkippedOrders, res.Events)
+			res.Departments, res.Users, res.Assignments, res.SkippedAssignments, res.Events)
 		return nil
 
 	case "serve":
-		srv := &http.Server{Addr: cfg.HTTPAddr, Handler: httpapi.New(pool), ReadHeaderTimeout: 5 * time.Second}
+		healthSvc := service.NewHealthService(repository.NewHealthRepository(pool))
+		handlers := handler.Handlers{Health: handler.NewHealthHandler(healthSvc)}
+		srv := &http.Server{Addr: cfg.HTTPAddr, Handler: router.New(handlers), ReadHeaderTimeout: 5 * time.Second}
 		go func() {
 			<-ctx.Done()
 			shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

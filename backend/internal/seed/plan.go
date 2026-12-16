@@ -35,7 +35,7 @@ type SubmissionPlan struct {
 	At   time.Time
 }
 
-type OrderPlan struct {
+type AssignmentPlan struct {
 	Number, Title                        string
 	Dept                                 int
 	Status                               domain.Status
@@ -49,7 +49,7 @@ type OrderPlan struct {
 type Plan struct {
 	Departments []string
 	Users       []UserPlan
-	Orders      []OrderPlan
+	Assignments []AssignmentPlan
 }
 
 var departments = []string{
@@ -89,8 +89,8 @@ var postponeReasons = []string{
 	"Согласование с компанией-партнёром затянулось.",
 }
 
-// orderSpec — описание поручения в днях от сегодняшнего дня (T).
-type orderSpec struct {
+// assignmentSpec — описание поручения в днях от сегодняшнего дня (T).
+type assignmentSpec struct {
 	dept      int
 	title     string
 	status    domain.Status
@@ -109,7 +109,7 @@ const (
 	done = domain.StatusDone
 )
 
-var specs = []orderSpec{
+var specs = []assignmentSpec{
 	// Отдел обслуживания сетей
 	{0, "Профилактическое обслуживание опор базовых станций", inp, 60, 12, 9, 0, false, false},
 	{0, "Замена волоконно-оптических кабелей на магистральной линии", inp, 35, 20, -3, 0, false, true},
@@ -159,7 +159,7 @@ func Build(now time.Time) Plan {
 	for i, s := range specs {
 		given := clock.AddDays(today, -s.givenAgo)
 		due := clock.AddDays(today, s.dueIn)
-		o := OrderPlan{
+		o := AssignmentPlan{
 			Number:   fmt.Sprintf("ДМ-%03d", i+1), // «ДМ» — демо; настоящие номера будут ПР-год-№
 			Title:    s.title,
 			Dept:     s.dept,
@@ -175,9 +175,9 @@ func Build(now time.Time) Plan {
 			o.Events = append(o.Events, EventPlan{a, action, t, d})
 		}
 
-		ev(ActorAssistant, domain.ActionOrderCreated, at(-s.givenAgo, 9), nil)
+		ev(ActorAssistant, domain.ActionAssignmentCreated, at(-s.givenAgo, 9), nil)
 		if s.postponed {
-			ev(ActorAssistant, domain.ActionOrderDeadlineChanged, at(-s.givenAgo+3, 11), map[string]any{
+			ev(ActorAssistant, domain.ActionAssignmentDeadlineChanged, at(-s.givenAgo+3, 11), map[string]any{
 				"from":   clock.AddDays(due, -7).Format("2006-01-02"),
 				"to":     due.Format("2006-01-02"),
 				"reason": postponeReasons[i%len(postponeReasons)],
@@ -186,36 +186,36 @@ func Build(now time.Time) Plan {
 		if s.status != domain.StatusNew {
 			t := at(-s.givenAgo+1, 10)
 			o.AcceptedAt = &t
-			ev(ActorAssignee, domain.ActionOrderAccepted, t, nil)
+			ev(ActorAssignee, domain.ActionAssignmentAccepted, t, nil)
 		}
 
 		submit := func(day int, hour int) {
 			note := submitNotes[(i+len(o.Submissions))%len(submitNotes)]
 			t := at(day, hour)
 			o.Submissions = append(o.Submissions, SubmissionPlan{Note: note, At: t})
-			ev(ActorAssignee, domain.ActionOrderSubmitted, t, nil)
+			ev(ActorAssignee, domain.ActionAssignmentSubmitted, t, nil)
 			o.SubmittedAt = &t
 		}
 		if s.returned {
 			submit(-s.givenAgo+3, 15)
-			ev(ActorChief, domain.ActionOrderReturned, at(-s.givenAgo+4, 11), map[string]any{
+			ev(ActorChief, domain.ActionAssignmentReturned, at(-s.givenAgo+4, 11), map[string]any{
 				"reason": returnReasons[i%len(returnReasons)],
 			})
 		}
 
 		switch s.status {
 		case domain.StatusInProgress:
-			ev(ActorAssignee, domain.ActionOrderProgressChanged, at(-1, 16), map[string]any{"from": 0, "to": s.progress})
+			ev(ActorAssignee, domain.ActionAssignmentProgressChanged, at(-1, 16), map[string]any{"from": 0, "to": s.progress})
 		case domain.StatusInReview:
-			ev(ActorAssignee, domain.ActionOrderProgressChanged, at(-s.submitAgo, 9), map[string]any{"from": 0, "to": s.progress})
+			ev(ActorAssignee, domain.ActionAssignmentProgressChanged, at(-s.submitAgo, 9), map[string]any{"from": 0, "to": s.progress})
 			submit(-s.submitAgo, 14)
 		case domain.StatusDone:
 			submit(-s.submitAgo, 14)
 			t := at(-s.submitAgo+1, 11)
 			o.CompletedAt = &t
-			ev(ActorChief, domain.ActionOrderApproved, t, nil)
+			ev(ActorChief, domain.ActionAssignmentApproved, t, nil)
 		}
-		p.Orders = append(p.Orders, o)
+		p.Assignments = append(p.Assignments, o)
 	}
 	return p
 }

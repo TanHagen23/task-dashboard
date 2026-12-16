@@ -21,7 +21,7 @@ func TestPlanIsConsistent(t *testing.T) {
 		p := Build(now)
 		today := clock.Today(clock.Fixed(now))
 		seen := map[string]bool{}
-		for _, o := range p.Orders {
+		for _, o := range p.Assignments {
 			if seen[o.Number] {
 				t.Fatalf("дубль номера %s", o.Number)
 			}
@@ -45,7 +45,7 @@ func TestPlanIsConsistent(t *testing.T) {
 			if (o.Status == domain.StatusDone) != (o.CompletedAt != nil) {
 				t.Errorf("%s: completed_at не соответствует статусу %s", o.Number, o.Status)
 			}
-			if len(o.Events) == 0 || o.Events[0].Action != domain.ActionOrderCreated {
+			if len(o.Events) == 0 || o.Events[0].Action != domain.ActionAssignmentCreated {
 				t.Fatalf("%s: первое событие должно быть «создано»", o.Number)
 			}
 			for _, e := range o.Events {
@@ -72,7 +72,7 @@ func TestPlanCoversAllBuckets(t *testing.T) {
 	today := clock.Today(clock.Fixed(now))
 	counts := map[domain.Bucket]int{}
 	overdueInReview := 0
-	for _, o := range Build(now).Orders {
+	for _, o := range Build(now).Assignments {
 		counts[domain.BucketOf(o.Status, o.DueOn, today)]++
 		if o.Status == domain.StatusInReview && domain.IsOverdue(o.Status, o.DueOn, today) {
 			overdueInReview++
@@ -88,19 +88,19 @@ func TestPlanCoversAllBuckets(t *testing.T) {
 	}
 }
 
-func TestPlanHasJournalCasesAndEveryExecutorHasOrders(t *testing.T) {
+func TestPlanHasJournalCasesAndEveryExecutorHasAssignments(t *testing.T) {
 	p := Build(runTimes[0])
 	actions := map[string]bool{}
 	perDept := map[int]int{}
-	for _, o := range p.Orders {
+	for _, o := range p.Assignments {
 		perDept[o.Dept]++
 		for _, e := range o.Events {
 			actions[e.Action] = true
 		}
 	}
 	for _, a := range []string{
-		domain.ActionOrderCreated, domain.ActionOrderAccepted, domain.ActionOrderProgressChanged,
-		domain.ActionOrderSubmitted, domain.ActionOrderApproved, domain.ActionOrderReturned, domain.ActionOrderDeadlineChanged,
+		domain.ActionAssignmentCreated, domain.ActionAssignmentAccepted, domain.ActionAssignmentProgressChanged,
+		domain.ActionAssignmentSubmitted, domain.ActionAssignmentApproved, domain.ActionAssignmentReturned, domain.ActionAssignmentDeadlineChanged,
 	} {
 		if !actions[a] {
 			t.Errorf("в журнале демо нет события %s", a)

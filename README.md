@@ -49,15 +49,16 @@ Copy-Item backend\.env.example backend\.env
 cd backend
 go run ./cmd/app migrate
 go run ./cmd/app seed
-go run ./cmd/app serve
+cd ..
 
-# в другом окне
-cd frontend
+# зависимости корня и фронтенда, затем бэкенд и фронтенд вместе
 npm install
 npm run dev
 ```
 
 Сервер: http://127.0.0.1:8080, интерфейс: http://127.0.0.1:5173.
+
+Остальные скрипты: `npm test`, `npm run build`, `npm run dev:backend`, `npm run dev:frontend`.
 
 ## Демо-пользователи
 

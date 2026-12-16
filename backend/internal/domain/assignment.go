@@ -84,11 +84,11 @@ func BucketOf(s Status, due, today time.Time) Bucket {
 
 // Действия в журнале событий (activity_log.action).
 const (
-	ActionOrderCreated         = "order_created"
-	ActionOrderAccepted        = "order_accepted"
-	ActionOrderProgressChanged = "order_progress_changed"
-	ActionOrderSubmitted       = "order_submitted"
-	ActionOrderApproved        = "order_approved"
-	ActionOrderReturned        = "order_returned"
-	ActionOrderDeadlineChanged = "order_deadline_changed"
+	ActionAssignmentCreated         = "order_created"
+	ActionAssignmentAccepted        = "order_accepted"
+	ActionAssignmentProgressChanged = "order_progress_changed"
+	ActionAssignmentSubmitted       = "order_submitted"
+	ActionAssignmentApproved        = "order_approved"
+	ActionAssignmentReturned        = "order_returned"
+	ActionAssignmentDeadlineChanged = "order_deadline_changed"
 )

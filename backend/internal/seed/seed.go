@@ -14,8 +14,8 @@ import (
 )
 
 type Result struct {
-	Departments, Users, Orders, Events int // сколько строк добавлено
-	SkippedOrders                      int // уже были в БД
+	Departments, Users, Assignments, Events int // сколько строк добавлено
+	SkippedAssignments                      int // уже были в БД
 }
 
 // Run добавляет демо-данные. Только INSERT … ON CONFLICT DO NOTHING:
@@ -78,29 +78,29 @@ func Run(ctx context.Context, pool *pgxpool.Pool, clk clock.Clock, password stri
 		}
 	}
 
-	for _, o := range plan.Orders {
+	for _, o := range plan.Assignments {
 		assignee := headOf[o.Dept]
 		created, updated := o.Events[0].At, o.Events[len(o.Events)-1].At
-		var orderID int
+		var assignmentID int
 		err := tx.QueryRow(ctx, `INSERT INTO orders
 			(number, title, given_by, created_by, assignee_id, given_on, due_on, status, progress,
 			 accepted_at, submitted_at, completed_at, created_at, updated_at)
 			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
 			ON CONFLICT (number) DO NOTHING RETURNING id`,
 			o.Number, o.Title, chief, assistant, assignee, o.GivenOn, o.DueOn, string(o.Status), o.Progress,
-			o.AcceptedAt, o.SubmittedAt, o.CompletedAt, created, updated).Scan(&orderID)
+			o.AcceptedAt, o.SubmittedAt, o.CompletedAt, created, updated).Scan(&assignmentID)
 		if errors.Is(err, pgx.ErrNoRows) {
-			res.SkippedOrders++ // поручение уже есть — журнал для него не дублируем
+			res.SkippedAssignments++ // поручение уже есть — журнал для него не дублируем
 			continue
 		}
 		if err != nil {
 			return res, fmt.Errorf("поручение %s: %w", o.Number, err)
 		}
-		res.Orders++
+		res.Assignments++
 
 		for _, s := range o.Submissions {
 			if _, err := tx.Exec(ctx, `INSERT INTO order_submissions (order_id, note, submitted_by, created_at)
-				VALUES ($1,$2,$3,$4)`, orderID, s.Note, assignee, s.At); err != nil {
+				VALUES ($1,$2,$3,$4)`, assignmentID, s.Note, assignee, s.At); err != nil {
 				return res, fmt.Errorf("сдача %s: %w", o.Number, err)
 			}
 		}
@@ -111,7 +111,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool, clk clock.Clock, password stri
 				return res, err
 			}
 			if _, err := tx.Exec(ctx, `INSERT INTO activity_log (entity_type, entity_id, actor_id, action, details, created_at)
-				VALUES ('order',$1,$2,$3,$4,$5)`, orderID, actor, e.Action, details, e.At); err != nil {
+				VALUES ('order',$1,$2,$3,$4,$5)`, assignmentID, actor, e.Action, details, e.At); err != nil {
 				return res, fmt.Errorf("событие %s/%s: %w", o.Number, e.Action, err)
 			}
 			res.Events++
