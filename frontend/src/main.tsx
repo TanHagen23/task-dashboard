@@ -4,7 +4,8 @@ import "@fontsource/inter/400.css"; // файлы включают cyrillic-ext:
 import "@fontsource/inter/500.css";
 import "@fontsource/inter/600.css";
 import "@fontsource/inter/700.css";
-import "./styles.css";
+import "./shared/theme/theme.css";
+import "./shared/theme/app.css";
 import { App } from "./App";
 
 createRoot(document.getElementById("root")!).render(

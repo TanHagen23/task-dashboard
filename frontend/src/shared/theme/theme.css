@@ -1,0 +1,21 @@
+/* Единственное место с цветами. Остальные стили берут их только через переменные. */
+:root {
+  color-scheme: dark;
+
+  --bg: #0e1320;
+  --card: #161c2d;
+  --border: #252d42;
+  --text: #e8ecf4;
+  --text-muted: #8f9bb3;
+  --accent: #2fb5a3;
+
+  --status-new: var(--text-muted);
+  --status-progress: #8fa3c8;
+  --status-review: #e6b04b;
+  --status-done: var(--accent);
+  --status-overdue: #e5594a;
+
+  /* как на макетах */
+  --radius-card: 12px;
+  --radius-control: 8px;
+}

@@ -23,6 +23,8 @@ import (
 	"taskdashboard/migrations"
 )
 
+const sessionTTL = 12 * time.Hour
+
 func main() {
 	if len(os.Args) != 2 {
 		fmt.Fprintln(os.Stderr, "использование: app migrate | seed | serve")
@@ -75,9 +77,28 @@ func run(cmd string) error {
 		return nil
 
 	case "serve":
+		if err := cfg.ValidateServe(); err != nil {
+			return err
+		}
+		authSvc, err := service.NewAuthService(repository.NewUserRepository(pool), cfg.JWTSecret, sessionTTL, clock.System{})
+		if err != nil {
+			return err
+		}
 		healthSvc := service.NewHealthService(repository.NewHealthRepository(pool))
-		handlers := handler.Handlers{Health: handler.NewHealthHandler(healthSvc)}
-		srv := &http.Server{Addr: cfg.HTTPAddr, Handler: router.New(handlers), ReadHeaderTimeout: 5 * time.Second}
+		assignmentSvc := service.NewAssignmentService(repository.NewAssignmentRepository(pool), clock.System{})
+		handlers := handler.Handlers{
+			Health: handler.NewHealthHandler(healthSvc),
+			Auth: handler.NewAuthHandler(authSvc, handler.AuthOptions{
+				SessionTTL:   sessionTTL,
+				CookieSecure: cfg.CookieSecure,
+				DevLogin:     cfg.DevMode,
+			}),
+			Assignments: handler.NewAssignmentHandler(assignmentSvc),
+		}
+		if cfg.DevMode {
+			log.Print("APP_ENV=dev: включён быстрый вход по ролям без пароля")
+		}
+		srv := &http.Server{Addr: cfg.HTTPAddr, Handler: router.New(handlers, authSvc), ReadHeaderTimeout: 5 * time.Second}
 		go func() {
 			<-ctx.Done()
 			shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

@@ -7,18 +7,42 @@ export const ru = {
     title: "Дашборд руководителя",
     org: "Служба связи",
     sampleBadge: "Демонстрационные данные",
-    underConstruction: "Дашборд находится в разработке.",
   },
 
-  system: {
-    title: "Состояние системы",
-    server: "Сервер",
-    database: "База данных",
-    schema: "Версия схемы",
-    checking: "Проверка…",
-    ok: "работает",
-    unavailable: "недоступен",
-    error: "ошибка",
+  common: {
+    loading: "Загрузка…",
+    retry: "Повторить",
+    serverUnavailable: "Сервер недоступен",
+    loadError: "Не удалось загрузить данные",
+  },
+
+  auth: {
+    login: "Логин",
+    password: "Пароль",
+    signIn: "Войти",
+    logout: "Выйти",
+    quickLogin: "Быстрый вход (режим разработки)",
+    invalidCredentials: "Неверный логин или пароль",
+    failed: "Не удалось войти. Проверьте, что сервер запущен.",
+  },
+
+  access: {
+    denied: "Нет доступа к этому разделу",
+    goHome: "Перейти в свой раздел",
+  },
+
+  error: {
+    title: "Что-то пошло не так",
+    text: "Страницу не удалось показать. Попробуйте перезагрузить.",
+    reload: "Перезагрузить",
+  },
+
+  nav: {
+    label: "Разделы",
+    dashboard: "Дашборд",
+    assignments: "Поручения",
+    projects: "Проекты",
+    myAssignments: "Мои поручения",
   },
 
   role: {
@@ -28,7 +52,7 @@ export const ru = {
   },
 
   // Поля поручения (таблицы на дашборде и в «Моих поручениях»)
-  order: {
+  assignment: {
     number: "Номер",
     title: "Поручение",
     givenBy: "Кто дал",
@@ -38,6 +62,7 @@ export const ru = {
     assignee: "Ответственный",
     status: "Статус",
     progress: "Исполнение",
+    empty: "Поручений нет.",
   },
 
   // Статусы. «Просрочено» не хранится в БД, а вычисляется по сроку.
@@ -59,19 +84,19 @@ export const ru = {
   },
 
   dashboard: {
-    ordersCard: "Поручения",
-    ordersCardNote: "в работе",
+    assignmentsCard: "Поручения",
+    assignmentsCardNote: "в работе",
     projectsCard: "Проекты",
     projectsCardNote: "активные",
     partnersCount: "компаний-партнёров",
-    ordersByStatus: "Поручения по статусам",
-    ordersByDepartment: "Поручения по отделам",
-    ordersTable: "Поручения",
+    assignmentsByStatus: "Поручения по статусам",
+    assignmentsByDepartment: "Поручения по отделам",
+    assignmentsTable: "Поручения",
     projectsAndPartners: "Проекты и партнёры",
     overdueCount: "просрочено",
   },
 
-  myOrders: {
+  myAssignments: {
     title: "Мои поручения",
     responsible: "Ответственный",
     newFromChief: "Новое поручение от начальника Службы",
@@ -90,6 +115,7 @@ export const ru = {
     progress: "Процент исполнения",
     status: "Статус",
     lastUpdate: "Последнее обновление",
+    empty: "Проектов пока нет.",
   },
 
   projectStatus: {

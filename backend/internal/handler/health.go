@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"taskdashboard/internal/models"
+	"taskdashboard/internal/respond"
 )
 
 type healthService interface {
@@ -26,5 +27,5 @@ func (h *HealthHandler) Get(w http.ResponseWriter, r *http.Request) {
 	if health.Status != models.HealthOK {
 		code = http.StatusServiceUnavailable
 	}
-	writeJSON(w, code, health)
+	respond.JSON(w, code, health)
 }
