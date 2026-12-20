@@ -1,4 +1,5 @@
 import { BrowserRouter, Route, Routes } from "react-router";
+import { AssignmentDetailPage } from "./assignments/AssignmentDetailPage";
 import { AssignmentsPage } from "./assignments/AssignmentsPage";
 import { MyAssignmentsPage } from "./assignments/MyAssignmentsPage";
 import { AuthProvider } from "./auth/AuthContext";
@@ -8,6 +9,7 @@ import { sections } from "./auth/roles";
 import { DashboardPage } from "./dashboard/DashboardPage";
 import { ProjectsPage } from "./projects/ProjectsPage";
 import { AppLayout } from "./shared/layout/AppLayout";
+import { ToastProvider } from "./shared/toast/ToastProvider";
 import { ErrorBoundary } from "./shared/ui/ErrorBoundary";
 
 const pages = [
@@ -17,10 +19,19 @@ const pages = [
   { ...sections.myAssignments, element: <MyAssignmentsPage /> },
 ];
 
+// Страницы без пункта меню: карточка поручения. Роль проверяет и сервер.
+// «Новое поручение» — окно на странице «Поручения», отдельной страницы нет.
+const subPages = [
+  { path: "/assignments/:id", roles: ["chief", "assistant"] as const, element: <AssignmentDetailPage /> },
+  { path: "/my/:id", roles: ["executor"] as const, element: <AssignmentDetailPage /> },
+];
+
 export function App() {
   return (
     <ErrorBoundary>
-      <BrowserRouter>
+      {/* выше роутера: тост остаётся при переходе на другую страницу */}
+      <ToastProvider>
+        <BrowserRouter>
         <AuthProvider>
           <SessionGate>
             <Routes>
@@ -32,7 +43,7 @@ export function App() {
                   </RequireAuth>
                 }
               >
-                {pages.map((p) => (
+                {[...pages, ...subPages].map((p) => (
                   <Route key={p.path} path={p.path} element={<RequireRole roles={p.roles}>{p.element}</RequireRole>} />
                 ))}
                 <Route path="*" element={<HomeRedirect />} />
@@ -40,7 +51,8 @@ export function App() {
             </Routes>
           </SessionGate>
         </AuthProvider>
-      </BrowserRouter>
+        </BrowserRouter>
+      </ToastProvider>
     </ErrorBoundary>
   );
 }

@@ -21,6 +21,7 @@ import (
 	"taskdashboard/internal/middleware"
 	"taskdashboard/internal/models"
 	"taskdashboard/internal/service"
+	"taskdashboard/internal/testsupport"
 )
 
 const (
@@ -68,15 +69,16 @@ func newUsers() fakeUsers {
 	}
 }
 
-// поручение номер N принадлежит пользователю N
-type fakeAssignments struct{}
-
-func (fakeAssignments) All(context.Context) ([]models.Assignment, error) {
-	return []models.Assignment{{ID: 3, Status: domain.StatusNew}, {ID: 4, Status: domain.StatusNew}}, nil
-}
-
-func (fakeAssignments) ByAssignee(_ context.Context, userID int) ([]models.Assignment, error) {
-	return []models.Assignment{{ID: userID, Status: domain.StatusNew}}, nil
+// поручение номер N принадлежит пользователю N (3 — head_a, 4 — head_b)
+func newStore() *testsupport.MemRepo {
+	repo := testsupport.NewMemRepo()
+	for _, id := range []int{3, 4} {
+		repo.Put(models.Assignment{ID: id, Number: "ДМ-00" + string(rune('0'+id)), Title: "Поручение", AssigneeID: id,
+			GivenOn: testsupport.Day(2026, 12, 1), DueOn: testsupport.Day(2026, 12, 30), Status: domain.StatusNew})
+	}
+	repo.ExecutorsOf = []models.Person{{ID: 3, FullName: "Исполнитель А", Department: "Отдел А"}, {ID: 4, FullName: "Исполнитель Б", Department: "Отдел Б"}}
+	repo.ChiefsOf = []models.Person{{ID: 1, FullName: "Начальник"}}
+	return repo
 }
 
 type okHealth struct{}
@@ -87,17 +89,24 @@ func (okHealth) Check(context.Context) models.Health {
 
 func newApp(t *testing.T, users fakeUsers, devLogin bool) http.Handler {
 	t.Helper()
+	app, _ := newAppWithStore(t, users, devLogin)
+	return app
+}
+
+func newAppWithStore(t *testing.T, users fakeUsers, devLogin bool) (http.Handler, *testsupport.MemRepo) {
+	t.Helper()
 	auth, err := service.NewAuthService(users, secret, time.Hour, clock.Fixed(now))
 	if err != nil {
 		t.Fatal(err)
 	}
-	assignments := service.NewAssignmentService(fakeAssignments{}, clock.Fixed(now))
+	store := newStore()
+	assignments := service.NewAssignmentService(store, testsupport.NewMemFiles(), clock.Fixed(now))
 	return New(handler.Handlers{
 		Health:      handler.NewHealthHandler(okHealth{}),
 		Auth:        handler.NewAuthHandler(auth, handler.AuthOptions{SessionTTL: time.Hour, DevLogin: devLogin}),
 		Assignments: handler.NewAssignmentHandler(assignments),
-		Dashboard:   handler.NewDashboardHandler(service.NewDashboardService(fakeAssignments{}, clock.Fixed(now))),
-	}, auth)
+		Dashboard:   handler.NewDashboardHandler(service.NewDashboardService(store, clock.Fixed(now))),
+	}, auth), store
 }
 
 func do(app http.Handler, method, path, body string, cookie *http.Cookie) *httptest.ResponseRecorder {

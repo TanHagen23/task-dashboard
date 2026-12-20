@@ -7,11 +7,22 @@ import (
 	"taskdashboard/internal/middleware"
 	"taskdashboard/internal/models"
 	"taskdashboard/internal/respond"
+	"taskdashboard/internal/service"
 )
 
 type assignmentService interface {
 	All(ctx context.Context) ([]models.AssignmentView, error)
 	Mine(ctx context.Context, userID int) ([]models.AssignmentView, error)
+	Detail(ctx context.Context, actor models.User, id int) (models.AssignmentDetail, error)
+	Options(ctx context.Context, actor models.User) (models.AssignmentOptions, error)
+	Create(ctx context.Context, actor models.User, in service.CreateInput) (int, error)
+	Accept(ctx context.Context, actor models.User, id int) error
+	SetProgress(ctx context.Context, actor models.User, id, progress int) error
+	Submit(ctx context.Context, actor models.User, id int, in service.SubmitInput) error
+	Approve(ctx context.Context, actor models.User, id int) error
+	Return(ctx context.Context, actor models.User, id int, reason string) error
+	Postpone(ctx context.Context, actor models.User, id int, dueOn, reason string) error
+	OpenFile(ctx context.Context, actor models.User, id, submissionID int) (service.File, error)
 }
 
 type AssignmentHandler struct {

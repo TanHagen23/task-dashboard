@@ -2,26 +2,66 @@ package service
 
 import (
 	"context"
+	"errors"
+	"io"
+	"path"
+	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"taskdashboard/internal/clock"
 	"taskdashboard/internal/domain"
+	"taskdashboard/internal/filestore"
 	"taskdashboard/internal/models"
 )
 
 type assignmentRepo interface {
 	All(ctx context.Context) ([]models.Assignment, error)
 	ByAssignee(ctx context.Context, userID int) ([]models.Assignment, error)
+	ByID(ctx context.Context, id int) (models.Assignment, error)
+	Submissions(ctx context.Context, id int) ([]models.Submission, error)
+	Submission(ctx context.Context, id, submissionID int) (models.Submission, error)
+	History(ctx context.Context, id int) ([]models.Event, error)
+	Executors(ctx context.Context) ([]models.Person, error)
+	Chiefs(ctx context.Context) ([]models.Person, error)
+	Apply(ctx context.Context, id int, decide func(models.Assignment) (models.Change, error)) error
+	Create(ctx context.Context, year int, in models.NewAssignment) (int, error)
+}
+
+type fileStore interface {
+	Save(r io.Reader, max int64) (key string, size int64, err error)
+	Open(key string) (io.ReadCloser, error)
+	Delete(key string)
 }
 
 type AssignmentService struct {
 	repo  assignmentRepo
+	files fileStore
 	clock clock.Clock
 }
 
-func NewAssignmentService(repo assignmentRepo, clk clock.Clock) *AssignmentService {
-	return &AssignmentService{repo: repo, clock: clk}
+func NewAssignmentService(repo assignmentRepo, files fileStore, clk clock.Clock) *AssignmentService {
+	return &AssignmentService{repo: repo, files: files, clock: clk}
 }
+
+const (
+	maxTitleRunes  = 300
+	maxNoteRunes   = 5000
+	maxReasonRunes = 1000
+	maxNameRunes   = 150
+
+	// MaxFileSize — предел файла-доказательства.
+	MaxFileSize = 10 << 20
+)
+
+// Файлы только документов, таблиц, картинок и архивов. Отдаются всегда как скачивание.
+var allowedExt = map[string]bool{
+	".pdf": true, ".doc": true, ".docx": true, ".xls": true, ".xlsx": true, ".ppt": true, ".pptx": true,
+	".txt": true, ".csv": true, ".png": true, ".jpg": true, ".jpeg": true, ".zip": true,
+}
+
+// --- чтение ---
 
 // All — все поручения (начальник Службы и помощник).
 func (s *AssignmentService) All(ctx context.Context) ([]models.AssignmentView, error) {
@@ -48,20 +88,421 @@ func (s *AssignmentService) views(list []models.Assignment) []models.AssignmentV
 func assignmentViews(list []models.Assignment, today time.Time) []models.AssignmentView {
 	out := make([]models.AssignmentView, 0, len(list)) // в JSON пустой список это [], а не null
 	for _, a := range list {
-		out = append(out, models.AssignmentView{
-			ID:         a.ID,
-			Number:     a.Number,
-			Title:      a.Title,
-			GivenBy:    a.GivenBy,
-			Assignee:   a.Assignee,
-			Department: a.Department,
-			GivenOn:    a.GivenOn.Format("2006-01-02"),
-			DueOn:      a.DueOn.Format("2006-01-02"),
-			Status:     a.Status,
-			Bucket:     domain.BucketOf(a.Status, a.DueOn, today),
-			Overdue:    domain.IsOverdue(a.Status, a.DueOn, today),
-			Progress:   a.Progress,
-		})
+		out = append(out, viewOf(a, today))
 	}
 	return out
+}
+
+func viewOf(a models.Assignment, today time.Time) models.AssignmentView {
+	return models.AssignmentView{
+		ID:              a.ID,
+		Number:          a.Number,
+		Title:           a.Title,
+		GivenBy:         a.GivenBy,
+		Assignee:        a.Assignee,
+		Department:      a.Department,
+		GivenOn:         a.GivenOn.Format(time.DateOnly),
+		DueOn:           a.DueOn.Format(time.DateOnly),
+		Status:          a.Status,
+		Bucket:          domain.BucketOf(a.Status, a.DueOn, today),
+		Overdue:         domain.IsOverdue(a.Status, a.DueOn, today),
+		Progress:        a.Progress,
+		DeadlineChanges: a.DeadlineChanges,
+		Evidence:        a.Evidence,
+	}
+}
+
+// visible: исполнитель видит только свои поручения; чужое для него «не найдено».
+func visible(actor models.User, a models.Assignment) bool {
+	return actor.Role != domain.RoleExecutor || a.AssigneeID == actor.ID
+}
+
+// Detail — карточка: поля, доказательства, история и то, что этот пользователь может сделать сейчас.
+func (s *AssignmentService) Detail(ctx context.Context, actor models.User, id int) (models.AssignmentDetail, error) {
+	a, err := s.repo.ByID(ctx, id)
+	if err != nil {
+		return models.AssignmentDetail{}, err
+	}
+	if !visible(actor, a) {
+		return models.AssignmentDetail{}, models.ErrNotFound
+	}
+	subs, err := s.repo.Submissions(ctx, id)
+	if err != nil {
+		return models.AssignmentDetail{}, err
+	}
+	history, err := s.repo.History(ctx, id)
+	if err != nil {
+		return models.AssignmentDetail{}, err
+	}
+
+	d := models.AssignmentDetail{
+		AssignmentView: viewOf(a, clock.Today(s.clock)),
+		CreatedBy:      a.CreatedBy,
+		AcceptedAt:     stamp(a.AcceptedAt),
+		SubmittedAt:    stamp(a.SubmittedAt),
+		CompletedAt:    stamp(a.CompletedAt),
+		Submissions:    make([]models.SubmissionView, 0, len(subs)),
+		History:        make([]models.EventView, 0, len(history)),
+		Allowed:        domain.Available(actor.Role, a.AssigneeID == actor.ID, a.Status),
+	}
+	for _, sub := range subs {
+		d.Submissions = append(d.Submissions, models.SubmissionView{
+			ID: sub.ID, Note: sub.Note, FileName: sub.FileName, FileSize: sub.FileSize,
+			SubmittedBy: sub.SubmittedBy, CreatedAt: stampTime(sub.CreatedAt),
+		})
+	}
+	for _, e := range history {
+		if e.Details == nil {
+			e.Details = map[string]any{}
+		}
+		d.History = append(d.History, models.EventView{ID: e.ID, Action: e.Action, Actor: e.Actor, Details: e.Details, At: stampTime(e.At)})
+	}
+	return d, nil
+}
+
+func stampTime(t time.Time) string { return t.In(clock.Location()).Format(time.RFC3339) }
+
+func stamp(t *time.Time) string {
+	if t == nil {
+		return ""
+	}
+	return stampTime(*t)
+}
+
+// Options — справочники для формы «Новое поручение».
+func (s *AssignmentService) Options(ctx context.Context, actor models.User) (models.AssignmentOptions, error) {
+	if !domain.RoleMay(domain.CommandCreate, actor.Role) {
+		return models.AssignmentOptions{}, models.ErrForbidden
+	}
+	executors, err := s.repo.Executors(ctx)
+	if err != nil {
+		return models.AssignmentOptions{}, err
+	}
+	chiefs, err := s.repo.Chiefs(ctx)
+	if err != nil {
+		return models.AssignmentOptions{}, err
+	}
+	return models.AssignmentOptions{
+		Today:     clock.Today(s.clock).Format(time.DateOnly),
+		Executors: executors,
+		Chiefs:    chiefs,
+	}, nil
+}
+
+// --- запись ---
+
+type CreateInput struct {
+	Title      string
+	AssigneeID int
+	GivenByID  int
+	DueOn      string // ГГГГ-ММ-ДД
+}
+
+// Create заводит поручение: номер, статус «Новое» и 0% проставляются здесь и в БД, а не приходят от клиента.
+func (s *AssignmentService) Create(ctx context.Context, actor models.User, in CreateInput) (int, error) {
+	if !domain.RoleMay(domain.CommandCreate, actor.Role) {
+		return 0, models.ErrForbidden
+	}
+	title, err := required(in.Title, maxTitleRunes, models.ErrTitleRequired, models.ErrTitleTooLong)
+	if err != nil {
+		return 0, err
+	}
+	now := s.clock.Now()
+	today := clock.Today(s.clock)
+	due, err := parseDay(in.DueOn)
+	if err != nil {
+		return 0, err
+	}
+	if due.Before(today) {
+		return 0, models.ErrDueInPast
+	}
+	executors, err := s.repo.Executors(ctx)
+	if err != nil {
+		return 0, err
+	}
+	if !hasPerson(executors, in.AssigneeID) {
+		return 0, models.ErrAssigneeInvalid
+	}
+	chiefs, err := s.repo.Chiefs(ctx)
+	if err != nil {
+		return 0, err
+	}
+	if !hasPerson(chiefs, in.GivenByID) {
+		return 0, models.ErrGivenByInvalid
+	}
+
+	return s.repo.Create(ctx, today.Year(), models.NewAssignment{
+		Title:      title,
+		GivenByID:  in.GivenByID,
+		CreatedBy:  actor.ID,
+		AssigneeID: in.AssigneeID,
+		GivenOn:    today,
+		DueOn:      due,
+		At:         now,
+		Events:     []models.NewEvent{{Action: domain.ActionAssignmentCreated, ActorID: actor.ID, At: now}},
+	})
+}
+
+// Accept — «Принято»: новое → в работе.
+func (s *AssignmentService) Accept(ctx context.Context, actor models.User, id int) error {
+	return s.command(ctx, actor, domain.CommandAccept, id, func(cur models.Assignment, now time.Time) (models.Change, error) {
+		next, _ := domain.NextStatus(domain.CommandAccept)
+		return models.Change{
+			Status: &next, AcceptedAt: &now, At: now,
+			Events: []models.NewEvent{{Action: domain.ActionAssignmentAccepted, ActorID: actor.ID, At: now}},
+		}, nil
+	})
+}
+
+// SetProgress — «Обновить прогресс»: только принятое поручение, не больше 99%.
+func (s *AssignmentService) SetProgress(ctx context.Context, actor models.User, id, progress int) error {
+	if !domain.RoleMay(domain.CommandProgress, actor.Role) {
+		return models.ErrForbidden
+	}
+	if !domain.ValidProgress(progress) {
+		return models.ErrProgressRange
+	}
+	return s.command(ctx, actor, domain.CommandProgress, id, func(cur models.Assignment, now time.Time) (models.Change, error) {
+		if progress == cur.Progress {
+			return models.Change{}, models.ErrProgressUnchanged
+		}
+		return models.Change{
+			Progress: &progress, At: now,
+			Events: []models.NewEvent{{
+				Action: domain.ActionAssignmentProgressChanged, ActorID: actor.ID, At: now,
+				Details: map[string]any{"from": cur.Progress, "to": progress},
+			}},
+		}, nil
+	})
+}
+
+// Upload — файл, приложенный к сдаче.
+type Upload struct {
+	Name string
+	Body io.Reader
+}
+
+type SubmitInput struct {
+	Note string
+	File *Upload // по желанию
+}
+
+// Submit — «Сдать на проверку»: нужен текст-доказательство. Из «Новое» принятие подразумевается.
+func (s *AssignmentService) Submit(ctx context.Context, actor models.User, id int, in SubmitInput) error {
+	if !domain.RoleMay(domain.CommandSubmit, actor.Role) {
+		return models.ErrForbidden
+	}
+	note, err := required(in.Note, maxNoteRunes, models.ErrNoteRequired, models.ErrNoteTooLong)
+	if err != nil {
+		return err
+	}
+	var name string
+	if in.File != nil {
+		if name, err = fileName(in.File.Name); err != nil {
+			return err
+		}
+	}
+
+	// сначала файл на диск, потом запись в БД; если БД откажет, файл убираем
+	var stored *models.StoredFile
+	if in.File != nil {
+		key, size, err := s.files.Save(in.File.Body, MaxFileSize)
+		if errors.Is(err, filestore.ErrTooLarge) {
+			return models.ErrFileTooLarge
+		}
+		if err != nil {
+			return err
+		}
+		stored = &models.StoredFile{Name: name, Key: key, Size: size}
+	}
+	err = s.command(ctx, actor, domain.CommandSubmit, id, func(cur models.Assignment, now time.Time) (models.Change, error) {
+		next, _ := domain.NextStatus(domain.CommandSubmit)
+		ch := models.Change{
+			Status: &next, SubmittedAt: &now, At: now,
+			Submission: &models.NewSubmission{Note: note, File: stored, SubmittedBy: actor.ID, At: now},
+		}
+		if cur.Status == domain.StatusNew {
+			ch.AcceptedAt = &now // в БД «не новое» требует даты принятия
+			ch.Events = append(ch.Events, models.NewEvent{
+				Action: domain.ActionAssignmentAccepted, ActorID: actor.ID, At: now, Details: map[string]any{"implicit": true},
+			})
+		}
+		details := map[string]any{}
+		if stored != nil {
+			details["file"] = stored.Name
+		}
+		ch.Events = append(ch.Events, models.NewEvent{Action: domain.ActionAssignmentSubmitted, ActorID: actor.ID, At: now, Details: details})
+		return ch, nil
+	})
+	if err != nil && stored != nil {
+		s.files.Delete(stored.Key)
+	}
+	return err
+}
+
+// Approve — «Подтвердить исполнение»: на проверке → исполнено, 100%.
+func (s *AssignmentService) Approve(ctx context.Context, actor models.User, id int) error {
+	return s.command(ctx, actor, domain.CommandApprove, id, func(cur models.Assignment, now time.Time) (models.Change, error) {
+		next, _ := domain.NextStatus(domain.CommandApprove)
+		full := 100
+		return models.Change{
+			Status: &next, Progress: &full, CompletedAt: &now, At: now,
+			Events: []models.NewEvent{{Action: domain.ActionAssignmentApproved, ActorID: actor.ID, At: now}},
+		}, nil
+	})
+}
+
+// Return — «Вернуть на доработку»: на проверке → в работе, причина обязательна.
+func (s *AssignmentService) Return(ctx context.Context, actor models.User, id int, reason string) error {
+	if !domain.RoleMay(domain.CommandReturn, actor.Role) {
+		return models.ErrForbidden
+	}
+	reason, err := required(reason, maxReasonRunes, models.ErrReasonRequired, models.ErrReasonTooLong)
+	if err != nil {
+		return err
+	}
+	return s.command(ctx, actor, domain.CommandReturn, id, func(cur models.Assignment, now time.Time) (models.Change, error) {
+		next, _ := domain.NextStatus(domain.CommandReturn)
+		return models.Change{
+			Status: &next, At: now,
+			Events: []models.NewEvent{{
+				Action: domain.ActionAssignmentReturned, ActorID: actor.ID, At: now, Details: map[string]any{"reason": reason},
+			}},
+		}, nil
+	})
+}
+
+// Postpone — «Перенести срок»: причина обязательна, прежний срок остаётся в журнале.
+func (s *AssignmentService) Postpone(ctx context.Context, actor models.User, id int, dueOn, reason string) error {
+	if !domain.RoleMay(domain.CommandPostpone, actor.Role) {
+		return models.ErrForbidden
+	}
+	reason, err := required(reason, maxReasonRunes, models.ErrReasonRequired, models.ErrReasonTooLong)
+	if err != nil {
+		return err
+	}
+	due, err := parseDay(dueOn)
+	if err != nil {
+		return err
+	}
+	if due.Before(clock.Today(s.clock)) {
+		return models.ErrDueInPast
+	}
+	return s.command(ctx, actor, domain.CommandPostpone, id, func(cur models.Assignment, now time.Time) (models.Change, error) {
+		if due.Equal(cur.DueOn) {
+			return models.Change{}, models.ErrDueUnchanged
+		}
+		return models.Change{
+			DueOn: &due, At: now,
+			Events: []models.NewEvent{{
+				Action: domain.ActionAssignmentDeadlineChanged, ActorID: actor.ID, At: now,
+				Details: map[string]any{"from": cur.DueOn.Format(time.DateOnly), "to": due.Format(time.DateOnly), "reason": reason},
+			}},
+		}, nil
+	})
+}
+
+// command — общая часть всех действий над поручением: роль, «своё ли поручение», допустимость в статусе.
+// Всё это проверяется внутри транзакции, под блокировкой строки.
+func (s *AssignmentService) command(ctx context.Context, actor models.User, cmd domain.Command, id int,
+	build func(cur models.Assignment, now time.Time) (models.Change, error)) error {
+	if !domain.RoleMay(cmd, actor.Role) {
+		return models.ErrForbidden
+	}
+	now := s.clock.Now()
+	return s.repo.Apply(ctx, id, func(cur models.Assignment) (models.Change, error) {
+		if !visible(actor, cur) {
+			return models.Change{}, models.ErrNotFound
+		}
+		if !domain.StatusAllows(cmd, cur.Status) {
+			if cmd == domain.CommandProgress && cur.Status == domain.StatusNew {
+				return models.Change{}, models.ErrAcceptFirst
+			}
+			return models.Change{}, models.ErrInvalidTransition
+		}
+		return build(cur, now)
+	})
+}
+
+// File — файл сдачи для скачивания.
+type File struct {
+	Name string
+	Size int64
+	Body io.ReadCloser
+}
+
+// OpenFile отдаёт файл тому, кто видит поручение.
+func (s *AssignmentService) OpenFile(ctx context.Context, actor models.User, id, submissionID int) (File, error) {
+	a, err := s.repo.ByID(ctx, id)
+	if err != nil {
+		return File{}, err
+	}
+	if !visible(actor, a) {
+		return File{}, models.ErrNotFound
+	}
+	sub, err := s.repo.Submission(ctx, id, submissionID)
+	if err != nil {
+		return File{}, err
+	}
+	if sub.FileKey == "" {
+		return File{}, models.ErrNotFound
+	}
+	body, err := s.files.Open(sub.FileKey)
+	if err != nil {
+		return File{}, models.ErrNotFound
+	}
+	return File{Name: sub.FileName, Size: sub.FileSize, Body: body}, nil
+}
+
+// --- проверки ввода ---
+
+func required(v string, max int, empty, tooLong *models.RuleError) (string, error) {
+	v = strings.TrimSpace(v)
+	switch n := utf8.RuneCountInString(v); {
+	case n == 0:
+		return "", empty
+	case n > max:
+		return "", tooLong
+	}
+	return v, nil
+}
+
+func parseDay(v string) (time.Time, error) {
+	d, err := time.Parse(time.DateOnly, v)
+	if err != nil {
+		return time.Time{}, models.ErrBadDate
+	}
+	return d, nil
+}
+
+func hasPerson(list []models.Person, id int) bool {
+	for _, p := range list {
+		if p.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+// fileName оставляет для показа только имя без пути и управляющих символов и проверяет тип по расширению.
+func fileName(raw string) (string, error) {
+	raw = strings.ReplaceAll(raw, `\`, "/")
+	name := strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, path.Base(raw))
+	name = strings.TrimSpace(name)
+	if name == "" || name == "." || name == "/" {
+		return "", models.ErrFileType
+	}
+	if !allowedExt[strings.ToLower(path.Ext(name))] {
+		return "", models.ErrFileType
+	}
+	if r := []rune(name); len(r) > maxNameRunes {
+		ext := path.Ext(name)
+		name = string(r[:maxNameRunes-utf8.RuneCountInString(ext)]) + ext
+	}
+	return name, nil
 }

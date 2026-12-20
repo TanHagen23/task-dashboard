@@ -127,7 +127,7 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 		respond.Error(w, http.StatusUnsupportedMediaType, "bad_content_type")
 		return false
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(v); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(v); err != nil {
 		respond.Error(w, http.StatusBadRequest, "bad_request")
 		return false
 	}

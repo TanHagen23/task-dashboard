@@ -17,6 +17,7 @@ type Config struct {
 	JWTSecret    string // нужен только команде serve
 	DevMode      bool   // APP_ENV=dev: быстрый вход по ролям без пароля
 	CookieSecure bool   // COOKIE_SECURE=true, когда приложение открыто по HTTPS
+	UploadDir    string // папка файлов-доказательств; по умолчанию uploads рядом с backend
 }
 
 const minSecretLen = 32
@@ -79,6 +80,10 @@ func Load() (Config, error) {
 		JWTSecret:    os.Getenv("JWT_SECRET"),
 		DevMode:      os.Getenv("APP_ENV") == "dev",
 		CookieSecure: os.Getenv("COOKIE_SECURE") == "true",
+		UploadDir:    os.Getenv("UPLOAD_DIR"),
+	}
+	if c.UploadDir == "" {
+		c.UploadDir = "uploads"
 	}
 	if c.HTTPAddr == "" {
 		c.HTTPAddr = "127.0.0.1:8080"

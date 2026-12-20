@@ -14,10 +14,18 @@ type Leaves<T, P extends string = ""> = {
 
 export type MessageKey = Leaves<Dict>;
 
-export function t(key: MessageKey): string {
+/** Текст по ключу. В тексте {имя} заменяется значением из vars. */
+export function t(key: MessageKey, vars?: Record<string, string | number>): string {
+  const text = tryT(key) ?? key;
+  return vars ? text.replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? "")) : text;
+}
+
+/** Для ключей, собранных из данных (например код ошибки сервера): неизвестный ключ даёт undefined. */
+export function tryT(key: string): string | undefined {
   let cur: unknown = dictionaries[locale];
   for (const part of key.split(".")) {
+    if (typeof cur !== "object" || cur === null) return undefined;
     cur = (cur as Record<string, unknown>)[part];
   }
-  return cur as string;
+  return typeof cur === "string" ? cur : undefined;
 }

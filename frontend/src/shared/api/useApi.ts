@@ -1,27 +1,34 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "./http";
 
-type State<T> = { status: "loading" } | { status: "error" } | { status: "ready"; data: T };
+export type State<T> = { status: "loading" } | { status: "error"; code?: string } | { status: "ready"; data: T };
 
-// Загрузка по GET с состояниями «грузится / ошибка / готово» и повтором.
-export function useApi<T>(path: string): State<T> & { retry: () => void } {
+// Загрузка по GET с состояниями «грузится / ошибка / готово».
+// retry показывает «Загрузка…», reload обновляет данные тихо, не убирая их с экрана (после действия).
+export function useApi<T>(path: string): State<T> & { retry: () => void; reload: () => void } {
   const [state, setState] = useState<State<T>>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const silent = useRef(false);
 
   useEffect(() => {
     const ctrl = new AbortController();
-    setState({ status: "loading" });
+    if (!silent.current) setState({ status: "loading" });
+    silent.current = false;
     api<T>(path, { signal: ctrl.signal })
       .then((data) => setState({ status: "ready", data }))
       .catch((err) => {
         // истёкшая сессия — штатный случай: AuthProvider уже уводит на вход
         if (ctrl.signal.aborted || (err instanceof ApiError && err.code === "unauthenticated")) return;
         console.error(err);
-        setState({ status: "error" });
+        setState({ status: "error", code: err instanceof ApiError ? err.code : undefined });
       });
     return () => ctrl.abort();
   }, [path, attempt]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
-  return { ...state, retry };
+  const reload = useCallback(() => {
+    silent.current = true;
+    setAttempt((n) => n + 1);
+  }, []);
+  return { ...state, retry, reload };
 }

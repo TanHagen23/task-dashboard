@@ -14,6 +14,7 @@ import (
 	"taskdashboard/internal/clock"
 	"taskdashboard/internal/config"
 	"taskdashboard/internal/database"
+	"taskdashboard/internal/filestore"
 	"taskdashboard/internal/handler"
 	"taskdashboard/internal/migrate"
 	"taskdashboard/internal/repository"
@@ -85,8 +86,12 @@ func run(cmd string) error {
 			return err
 		}
 		healthSvc := service.NewHealthService(repository.NewHealthRepository(pool))
+		files, err := filestore.New(cfg.UploadDir)
+		if err != nil {
+			return err
+		}
 		assignmentRepo := repository.NewAssignmentRepository(pool)
-		assignmentSvc := service.NewAssignmentService(assignmentRepo, clock.System{})
+		assignmentSvc := service.NewAssignmentService(assignmentRepo, files, clock.System{})
 		dashboardSvc := service.NewDashboardService(assignmentRepo, clock.System{})
 		handlers := handler.Handlers{
 			Health: handler.NewHealthHandler(healthSvc),

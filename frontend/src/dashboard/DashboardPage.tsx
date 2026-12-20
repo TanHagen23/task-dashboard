@@ -1,7 +1,7 @@
 import { AssignmentTable } from "../assignments/AssignmentTable";
 import { t } from "../i18n";
 import { formatTime } from "../shared/format";
-import { PageHeader } from "../shared/ui/PageHeader";
+import { Page } from "../shared/layout/Page";
 import { DashboardGrid } from "./DashboardGrid";
 import { DepartmentBars } from "./DepartmentBars";
 import { StatCards } from "./StatCards";
@@ -16,8 +16,7 @@ export function DashboardPage() {
   const subtitle = updated ? `${t("app.org")} · ${t("dashboard.updatedAt")} ${updated}` : t("app.org");
 
   return (
-    <>
-      <PageHeader title={t("nav.dashboard")} subtitle={subtitle} />
+    <Page title={t("nav.dashboard")} subtitle={subtitle}>
       {!data && !failed && <p className="muted">{t("common.loading")}</p>}
       {!data && failed && (
         <div className="card state-card" role="alert">
@@ -41,9 +40,15 @@ export function DashboardPage() {
             <DepartmentBars departments={data.departments} />
             <WeekColumns weeks={data.weeks} />
           </section>
-          <AssignmentTable items={data.items} showAssignee statusBesideProgress title={t("dashboard.assignmentsTable")} />
+          <AssignmentTable
+            items={data.items}
+            showAssignee
+            statusBesideProgress
+            title={t("dashboard.assignmentsTable")}
+            detailPath={(id) => `/assignments/${id}`}
+          />
         </DashboardGrid>
       )}
-    </>
+    </Page>
   );
 }

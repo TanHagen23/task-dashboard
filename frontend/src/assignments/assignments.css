@@ -1,0 +1,234 @@
+/* Страницы и карточка поручений. Цвета и отступы только из theme.css. */
+
+/* --- вкладки --- */
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.tabs button {
+  font: inherit;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  padding: var(--space-2) var(--space-4);
+  cursor: pointer;
+}
+
+.tabs button:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.tabs button[aria-selected="true"] {
+  color: var(--text);
+  background: var(--card);
+  border-color: var(--accent);
+}
+
+.tab-count {
+  margin-left: var(--space-1);
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+/* --- строки списка --- */
+
+.row-link {
+  cursor: pointer;
+}
+
+.row-link:hover,
+.row-link:focus-visible {
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+
+.row-title {
+  display: block;
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.row-title:hover {
+  color: var(--accent);
+}
+
+.row-new {
+  background: color-mix(in srgb, var(--status-review) 10%, transparent);
+  box-shadow: inset 3px 0 0 var(--status-review);
+}
+
+.row-new td:first-child {
+  padding-left: var(--space-3);
+}
+
+/* таблица сложена в блоки: отступ от полосы у всей строки, а не у первой ячейки */
+@container (max-width: 760px) {
+  .table .row-new {
+    padding-left: var(--space-3);
+  }
+
+  .table .row-new td:first-child {
+    padding-left: 0;
+  }
+}
+
+.table .deadline-note {
+  white-space: normal;
+  color: var(--status-review);
+  font-size: 12px;
+}
+
+.evidence-quote {
+  margin: var(--space-2) 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.evidence-quote span {
+  color: var(--status-review);
+  font-weight: 600;
+}
+
+/* --- полоса «новое поручение» у исполнителя --- */
+
+.banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-card);
+  border: 1px solid color-mix(in srgb, var(--status-review) 50%, var(--border));
+  background: color-mix(in srgb, var(--status-review) 12%, var(--card));
+}
+
+.banner-text {
+  margin: 0;
+}
+
+.banner-text a {
+  color: var(--text);
+}
+
+/* --- карточка поручения --- */
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--page-gap);
+  align-items: start;
+}
+
+/* колонка: карточки друг под другом, каждая по своей высоте */
+.detail-column {
+  display: grid;
+  gap: var(--page-gap);
+  align-content: start;
+  min-width: 0;
+}
+
+.detail-grid .card {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.detail-grid .card > p {
+  margin: 0;
+}
+
+/* «Доказательства пока нет»: компактная карточка-заглушка, чтобы колонка не выглядела пустой */
+.detail-grid .card-placeholder {
+  gap: var(--space-2);
+  padding-block: var(--space-4);
+  background: transparent;
+  border-style: dashed;
+}
+
+/* по ширине страницы, а не окна: при меню слева места меньше */
+@container page (max-width: 760px) {
+  .detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-3) var(--space-5);
+  margin: 0;
+}
+
+.fields dt {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.fields dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.fields .overdue-date {
+  color: var(--status-overdue);
+  font-weight: 600;
+}
+
+.fields .deadline-note {
+  color: var(--status-review);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.evidence-list,
+.history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-4);
+}
+
+.evidence-list li,
+.history li {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.evidence-list li:first-child,
+.history li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.evidence-list p,
+.history p {
+  margin: 0;
+}
+
+.evidence-list .meta,
+.history .meta {
+  font-size: 13px;
+  margin-bottom: var(--space-1);
+}
+
+.evidence-list .note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.evidence-list a {
+  color: var(--accent);
+}

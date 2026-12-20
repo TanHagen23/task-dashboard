@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { t } from "../i18n";
 import { ApiError, setUnauthenticatedHandler } from "../shared/api/http";
+import { useToast } from "../shared/toast/useToast";
 import { fetchMe, postDevLogin, postLogin, postLogout, type User } from "./api";
 import type { Role } from "./roles";
 
@@ -23,6 +25,7 @@ const isUnauthenticated = (err: unknown) => err instanceof ApiError && err.statu
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ status: "loading" });
+  const toast = useToast();
 
   const reload = useCallback(() => {
     fetchMe()
@@ -52,18 +55,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       state,
       reload,
+      // ошибки входа и выхода показывает сам слой запросов (shared/api/http)
       login: async (login, password) => {
         const user = await postLogin(login, password);
         setState({ status: "authenticated", user });
+        toast.success(t("toast.loggedIn", { name: user.fullName }));
       },
       devLogin: async (role) => {
         const user = await postDevLogin(role);
         setState({ status: "authenticated", user });
+        toast.success(t("toast.loggedIn", { name: user.fullName }));
       },
       logout: async () => {
         try {
           await postLogout();
           setState({ status: "anonymous" });
+          toast.info(t("toast.loggedOut"));
         } catch (err) {
           // cookie httpOnly стереть из JS нельзя, поэтому не делаем вид, что вышли
           console.error(err);
@@ -71,7 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       },
     }),
-    [state, reload],
+    [state, reload, toast],
   );
 
   return <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>;

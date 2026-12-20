@@ -1,8 +1,11 @@
+import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
+import { Link, useNavigate } from "react-router";
 import { t } from "../i18n";
-import { formatDate } from "../shared/format";
+import { formatDate, ruPlural } from "../shared/format";
 import { Count } from "../shared/ui/Count";
 import { StatusBadge } from "./StatusBadge";
 import type { Assignment } from "./types";
+import "./assignments.css";
 
 interface Props {
   items: Assignment[];
@@ -10,9 +13,43 @@ interface Props {
   /** На дашборде статус стоит рядом с полоской, в списках — отдельной колонкой. */
   statusBesideProgress?: boolean;
   title?: string;
+  /** Куда ведёт строка: карточка поручения. Без него строки не кликаются. */
+  detailPath?: (id: number) => string;
+  /** Выделить новые поручения (список исполнителя). */
+  highlightNew?: boolean;
+  /** Показать начало текста-доказательства под названием (вкладка «На проверке»). */
+  showEvidence?: boolean;
+  /** Своя последняя колонка, например «Обновить статус». */
+  extraColumn?: { header: string; render: (a: Assignment) => ReactNode };
 }
 
-export function AssignmentTable({ items, showAssignee, statusBesideProgress = false, title }: Props) {
+export function deadlineNote(a: Assignment): string | null {
+  if (a.deadlineChanges <= 0) return null;
+  const times = ruPlural(a.deadlineChanges, t("assignment.times.one"), t("assignment.times.few"), t("assignment.times.many"));
+  return t("assignment.deadlineChanged", { n: a.deadlineChanges, times });
+}
+
+export function AssignmentTable({
+  items,
+  showAssignee,
+  statusBesideProgress = false,
+  title,
+  detailPath,
+  highlightNew = false,
+  showEvidence = false,
+  extraColumn,
+}: Props) {
+  const navigate = useNavigate();
+
+  // Клик по любому месту строки открывает карточку, кроме ссылок и кнопок внутри неё.
+  const open = (e: MouseEvent<HTMLTableRowElement>, a: Assignment) => {
+    if (!detailPath || (e.target as HTMLElement).closest("a, button")) return;
+    navigate(detailPath(a.id));
+  };
+  const openByKey = (e: KeyboardEvent<HTMLTableRowElement>, a: Assignment) => {
+    if (detailPath && e.target === e.currentTarget && e.key === "Enter") navigate(detailPath(a.id));
+  };
+
   return (
     <div className="card table-card">
       {title && <h2>{title}</h2>}
@@ -25,6 +62,7 @@ export function AssignmentTable({ items, showAssignee, statusBesideProgress = fa
             <th>{t("assignment.due")}</th>
             {!statusBesideProgress && <th>{t("assignment.status")}</th>}
             <th>{t("assignment.progress")}</th>
+            {extraColumn && <th>{extraColumn.header}</th>}
           </tr>
         </thead>
         <tbody>
@@ -37,11 +75,30 @@ export function AssignmentTable({ items, showAssignee, statusBesideProgress = fa
                 </span>
               </div>
             );
+            const note = deadlineNote(a);
+            const classes = [detailPath && "row-link", highlightNew && a.status === "new" && "row-new"].filter(Boolean);
             return (
-              <tr key={a.id}>
+              <tr
+                key={a.id}
+                className={classes.join(" ") || undefined}
+                onClick={(e) => open(e, a)}
+                onKeyDown={(e) => openByKey(e, a)}
+                tabIndex={detailPath ? 0 : undefined}
+              >
                 <td>
                   <small>{a.number}</small>
-                  {a.title}
+                  {detailPath ? (
+                    <Link className="row-title" to={detailPath(a.id)}>
+                      {a.title}
+                    </Link>
+                  ) : (
+                    a.title
+                  )}
+                  {showEvidence && a.evidence && (
+                    <p className="evidence-quote">
+                      <span>{t("assignment.reviewEvidence")}:</span> {a.evidence}
+                    </p>
+                  )}
                 </td>
                 {showAssignee && (
                   <td data-label={t("assignment.assignee")}>
@@ -55,6 +112,7 @@ export function AssignmentTable({ items, showAssignee, statusBesideProgress = fa
                 </td>
                 <td data-label={t("assignment.due")} className={a.overdue ? "nowrap overdue-date" : "nowrap"}>
                   {formatDate(a.dueOn)}
+                  {note && <small className="deadline-note">{note}</small>}
                 </td>
                 {!statusBesideProgress && (
                   <td>
@@ -71,6 +129,7 @@ export function AssignmentTable({ items, showAssignee, statusBesideProgress = fa
                     progress
                   )}
                 </td>
+                {extraColumn && <td>{extraColumn.render(a)}</td>}
               </tr>
             );
           })}

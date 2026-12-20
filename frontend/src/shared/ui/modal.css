@@ -1,0 +1,137 @@
+/* Окна (shared/ui/Modal). Цвета, отступы и ширины — только переменными из shared/theme/theme.css. */
+
+.modal-open {
+  overflow: hidden; /* страница под окном не прокручивается */
+}
+
+.modal-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 90; /* тосты (100) выше окна */
+  display: grid;
+  place-items: center;
+  padding: var(--space-7) var(--space-4);
+  background: var(--backdrop);
+}
+
+.modal {
+  --modal-size: var(--modal-width);
+  width: min(var(--modal-size), 100%);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-float);
+  outline: none;
+}
+
+.modal-sm {
+  --modal-size: var(--modal-width-sm);
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--card-pad) var(--card-pad) 0;
+}
+
+.modal-form {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* длинная форма прокручивается внутри, шапка и кнопки остаются на месте */
+.modal-body {
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: var(--space-5) var(--card-pad);
+}
+
+.modal-body p {
+  margin: 0;
+}
+
+.modal-body .hint {
+  font-size: 13px;
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--card-pad) var(--card-pad);
+  border-top: 1px solid var(--border);
+}
+
+/* телефон: окно на всю ширину, прижато к низу, кнопки во всю ширину */
+@media (max-width: 480px) {
+  .modal-layer {
+    padding: 0;
+    place-items: end stretch;
+  }
+
+  .modal,
+  .modal-sm {
+    width: 100%;
+    max-height: 100dvh;
+    border-bottom: 0;
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+  }
+
+  .modal-footer .button {
+    flex: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .modal-layer {
+    animation: modal-fade-in 180ms ease-out;
+  }
+
+  .modal {
+    animation: modal-rise-in 200ms ease-out;
+  }
+
+  .modal-leaving {
+    animation: modal-fade-out 160ms ease-in forwards;
+  }
+
+  .modal-leaving .modal {
+    animation: modal-rise-out 160ms ease-in forwards;
+  }
+}
+
+@keyframes modal-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes modal-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes modal-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-3));
+  }
+}
+
+@keyframes modal-rise-out {
+  to {
+    opacity: 0;
+    transform: translateY(var(--space-3));
+  }
+}

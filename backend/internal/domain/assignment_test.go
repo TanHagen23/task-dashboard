@@ -54,6 +54,7 @@ func TestBucketOf(t *testing.T) {
 func TestCanTransition(t *testing.T) {
 	allowed := [][2]Status{
 		{StatusNew, StatusInProgress},
+		{StatusNew, StatusInReview},
 		{StatusInProgress, StatusInReview},
 		{StatusInReview, StatusDone},
 		{StatusInReview, StatusInProgress},

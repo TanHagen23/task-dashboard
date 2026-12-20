@@ -24,8 +24,9 @@ func (s Status) Valid() bool {
 }
 
 // Переходы: «Принято», «Сдать на проверку», «Подтвердить исполнение», «Вернуть на доработку».
+// Сдать можно и новое поручение: исполнитель мог выполнить его сразу, принятие тогда подразумевается.
 var transitions = map[Status][]Status{
-	StatusNew:        {StatusInProgress},
+	StatusNew:        {StatusInProgress, StatusInReview},
 	StatusInProgress: {StatusInReview},
 	StatusInReview:   {StatusDone, StatusInProgress},
 }

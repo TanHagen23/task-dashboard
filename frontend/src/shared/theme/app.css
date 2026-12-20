@@ -1,3 +1,5 @@
+/* Цвета, отступы и ширины — только переменными из theme.css. */
+
 * {
   box-sizing: border-box;
 }
@@ -27,13 +29,23 @@ h2 {
   color: var(--text-muted);
 }
 
+/* текст только для скринридера */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* --- карточки, кнопки, поля --- */
 
 .card {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
-  padding: 20px 24px;
+  padding: var(--card-pad);
 }
 
 .button {
@@ -43,8 +55,15 @@ h2 {
   background: transparent;
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
-  padding: 9px 16px;
+  padding: var(--space-2) var(--space-4);
   cursor: pointer;
+}
+
+/* кнопка-ссылка выглядит как обычная кнопка */
+a.button {
+  display: inline-block;
+  text-decoration: none;
+  white-space: nowrap;
 }
 
 .button:hover:not(:disabled) {
@@ -62,6 +81,31 @@ h2 {
   color: var(--bg);
 }
 
+/* кнопка-значок без рамки: «закрыть» у тоста и окна */
+.icon-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: var(--space-1);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.icon-button:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+.icon-button svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -69,19 +113,28 @@ h2 {
 
 .field {
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
   color: var(--text-muted);
   font-size: 14px;
 }
 
-.field input {
+.field input,
+.field select,
+.field textarea {
   font: inherit;
   font-size: 16px;
   color: var(--text);
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
-  padding: 10px 12px;
+  padding: var(--space-2) var(--space-3);
+  /* не шире своей колонки: иначе длинные пункты списка растягивают окно */
+  width: 100%;
+  min-width: 0;
+}
+
+.field textarea {
+  resize: vertical;
 }
 
 .alert {
@@ -91,12 +144,11 @@ h2 {
 
 /* --- метки --- */
 
-.sample-badge,
 .status {
   display: inline-block;
   font-size: 13px;
   font-weight: 600;
-  padding: 3px 10px;
+  padding: var(--space-1) var(--space-3);
   border-radius: 999px;
   white-space: nowrap;
   --tone: var(--status-new);
@@ -104,9 +156,6 @@ h2 {
   color: color-mix(in srgb, var(--tone) 40%, var(--text));
 }
 
-.sample-badge {
-  --tone: var(--status-review);
-}
 .status-in_progress {
   --tone: var(--status-progress);
 }
@@ -120,6 +169,18 @@ h2 {
   --tone: var(--status-overdue);
 }
 
+/* пометка «Демонстрационные данные»: тихая, не спорит с заголовком страницы */
+.sample-badge {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0 var(--space-2);
+  white-space: nowrap;
+}
+
 /* --- страница входа и сообщения на весь экран --- */
 
 .center-screen {
@@ -127,43 +188,43 @@ h2 {
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: 16px;
-  padding: 16px;
+  gap: var(--space-4);
+  padding: var(--space-4);
   text-align: center;
 }
 
 .login-card {
-  width: min(380px, calc(100vw - 32px));
+  width: min(380px, calc(100vw - 2 * var(--space-4)));
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
   text-align: left;
 }
 
 .login-card form {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .quick-login {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
   border-top: 1px solid var(--border);
-  padding-top: 16px;
+  padding-top: var(--space-4);
 }
 
-/* --- каркас --- */
+/* --- каркас приложения: меню и область контента --- */
 
 .layout {
   min-height: 100vh;
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
 }
 
 .sidebar {
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  padding: 24px 16px;
+  gap: var(--space-6);
+  padding: var(--space-6) var(--space-4);
   background: var(--card);
   border-right: 1px solid var(--border);
   position: sticky;
@@ -172,7 +233,7 @@ h2 {
 }
 
 .brand {
-  padding: 0 8px;
+  padding: 0 var(--space-2);
   font-weight: 700;
 }
 
@@ -182,16 +243,20 @@ h2 {
   color: var(--text-muted);
 }
 
+.brand .sample-badge {
+  margin-top: var(--space-2);
+}
+
 .nav {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .nav a {
   color: var(--text-muted);
   text-decoration: none;
   font-weight: 500;
-  padding: 9px 12px;
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-control);
 }
 
@@ -207,34 +272,92 @@ h2 {
 .account {
   margin-top: auto;
   display: grid;
-  gap: 8px;
-  padding: 16px 8px 0;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-2) 0;
   border-top: 1px solid var(--border);
   font-size: 14px;
 }
 
+/* поля 32–40px задаются здесь, чтобы их получали и экраны «нет доступа» и «ошибка» */
 .content {
-  padding: 24px;
+  padding: var(--page-pad);
   display: grid;
-  gap: 16px;
+  align-content: start;
+  min-width: 0;
+}
+
+/* --- каркас страницы (shared/layout/Page) --- */
+
+.page {
+  --page-width: var(--container-wide);
+  width: 100%;
+  max-width: var(--page-width);
+  margin-inline: auto;
+  display: grid;
+  gap: var(--page-head-gap);
   align-content: start;
 }
 
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  flex-wrap: wrap;
-  gap: 12px;
+.page-medium {
+  --page-width: var(--container-medium);
 }
 
-.page-header p {
-  margin: 4px 0 0;
+.page-narrow {
+  --page-width: var(--container-narrow);
+}
+
+.page-header {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+
+.page-heading {
+  justify-self: stretch;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.page-subtitle {
+  margin: var(--space-2) 0 0;
+  color: var(--text-muted);
+}
+
+.page-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.page-back {
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.page-back:hover {
+  color: var(--text);
+}
+
+/* один шаг между всеми блоками; container — для сеток внутри страницы */
+.page-body {
+  container: page / inline-size;
+  display: grid;
+  gap: var(--page-gap);
+  align-content: start;
+  min-width: 0;
+}
+
+.page-body > p {
+  margin: 0;
 }
 
 .state-card {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
   justify-items: start;
 }
 
@@ -246,8 +369,8 @@ h2 {
 
 .table-card {
   container-type: inline-size;
-  padding-top: 8px;
-  padding-bottom: 8px;
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
 }
 
 .table {
@@ -260,11 +383,11 @@ h2 {
   font-size: 13px;
   font-weight: 400;
   color: var(--text-muted);
-  padding: 10px 12px 10px 0;
+  padding: var(--space-3) var(--space-3) var(--space-3) 0;
 }
 
 .table td {
-  padding: 12px 12px 12px 0;
+  padding: var(--space-3) var(--space-3) var(--space-3) 0;
   border-top: 1px solid var(--border);
   vertical-align: top;
 }
@@ -286,13 +409,13 @@ h2 {
 .statuses {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .progress {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 120px;
 }
 
@@ -339,7 +462,7 @@ h2 {
   }
 
   .table tr {
-    padding: 12px 0;
+    padding: var(--space-3) 0;
     border-top: 1px solid var(--border);
   }
 
@@ -349,7 +472,7 @@ h2 {
 
   .table td {
     border: 0;
-    padding: 3px 0;
+    padding: var(--space-1) 0;
   }
 
   .table td[data-label]::before {
@@ -360,7 +483,7 @@ h2 {
 
   .table td[data-label] small {
     display: inline;
-    margin-left: 6px;
+    margin-left: var(--space-2);
   }
 
   .progress {
@@ -379,8 +502,8 @@ h2 {
   .sidebar {
     position: static;
     height: auto;
-    gap: 12px;
-    padding: 16px;
+    gap: var(--space-3);
+    padding: var(--space-4);
     border-right: 0;
     border-bottom: 1px solid var(--border);
   }
@@ -396,11 +519,7 @@ h2 {
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    padding-top: 12px;
-  }
-
-  .content {
-    padding: 16px;
+    padding-top: var(--space-3);
   }
 }
 

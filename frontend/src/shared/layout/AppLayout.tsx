@@ -14,6 +14,8 @@ export function AppLayout() {
         <div className="brand">
           {t("app.title")}
           <small>{t("app.org")}</small>
+          {/* пометка про данные живёт в меню, а не рядом с заголовком страницы */}
+          <span className="sample-badge">{t("app.sampleBadge")}</span>
         </div>
         <nav className="nav" aria-label={t("nav.label")}>
           {sectionsFor(user.role).map((s) => (

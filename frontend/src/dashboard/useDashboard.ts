@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
+import { errorText } from "../shared/api/errorText";
 import { api, ApiError } from "../shared/api/http";
+import { useToast } from "../shared/toast/useToast";
 import type { Dashboard } from "./types";
 
 const REFRESH_MS = 15_000;
@@ -13,6 +15,9 @@ export function useDashboard() {
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const { reload } = useAuth();
+  const toast = useToast();
+  // тост об отказе сервера — один раз, пока обновление снова не пройдёт (обрыв связи слой запросов сообщает сам)
+  const reported = useRef(false);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -21,10 +26,11 @@ export function useDashboard() {
     const load = async () => {
       try {
         const signal = AbortSignal.any([ctrl.signal, AbortSignal.timeout(TIMEOUT_MS)]);
-        const next = await api<Dashboard>("/api/dashboard", { signal });
+        const next = await api<Dashboard>("/api/dashboard", { signal, quiet: true });
         if (ctrl.signal.aborted) return;
         setData(next);
         setFailed(false);
+        reported.current = false;
       } catch (err) {
         if (ctrl.signal.aborted) return;
         // 401: AuthProvider уже уводит на вход
@@ -33,6 +39,10 @@ export function useDashboard() {
         if (err instanceof ApiError && err.status === 403) return reload();
         console.error(err);
         setFailed(true);
+        if (err instanceof ApiError && !reported.current) {
+          reported.current = true;
+          toast.error(errorText(err));
+        }
       }
       // следующий запрос — только после ответа на предыдущий
       timer = window.setTimeout(load, REFRESH_MS);
@@ -43,7 +53,7 @@ export function useDashboard() {
       ctrl.abort();
       window.clearTimeout(timer);
     };
-  }, [attempt, reload]);
+  }, [attempt, reload, toast]);
 
   const retry = useCallback(() => {
     setFailed(false);

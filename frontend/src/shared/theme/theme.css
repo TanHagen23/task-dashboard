@@ -1,4 +1,5 @@
-/* Единственное место с цветами. Остальные стили берут их только через переменные. */
+/* Единственное место с цветами, отступами и размерами каркаса.
+   Остальные стили берут их только через переменные. */
 :root {
   color-scheme: dark;
 
@@ -18,4 +19,49 @@
   /* как на макетах */
   --radius-card: 12px;
   --radius-control: 8px;
+
+  /* Шкала отступов, шаг 4px. Любые margin, padding и gap берутся только из неё. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 40px;
+
+  /* Каркас страницы (shared/layout/Page). Ниже они меняются по ширине экрана. */
+  --page-pad: var(--space-8); /* поля области контента */
+  --page-head-gap: var(--space-7); /* от заголовка страницы до контента */
+  --page-gap: var(--space-6); /* между блоками страницы и карточками в сетке */
+  --card-pad: var(--space-6); /* внутренние поля карточки */
+
+  /* Ширины */
+  --sidebar-width: 240px;
+  --container-wide: 1680px; /* таблицы и дашборд: вся ширина, предел только для очень широких экранов */
+  --container-medium: 1200px; /* карточка поручения */
+  --container-narrow: 720px; /* формы */
+  --toast-width: 380px;
+  --modal-width: 560px; /* окно с формой */
+  --modal-width-sm: 440px; /* окно-подтверждение */
+
+  /* тень всплывающих элементов (тосты, окна) и затемнение под окном */
+  --shadow-float: 0 8px 24px rgb(0 0 0 / 45%);
+  --backdrop: rgb(4 7 14 / 72%);
+}
+
+@media (max-width: 1440px) {
+  :root {
+    --page-pad: var(--space-7);
+  }
+}
+
+/* телефон: 32px слишком много для экрана 390px */
+@media (max-width: 480px) {
+  :root {
+    --page-pad: var(--space-4);
+    --page-head-gap: var(--space-6);
+    --page-gap: var(--space-4);
+    --card-pad: var(--space-4);
+  }
 }

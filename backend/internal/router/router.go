@@ -27,6 +27,20 @@ func New(h handler.Handlers, auth middleware.Authenticator) http.Handler {
 	// по ролям
 	mux.Handle("GET /api/assignments", middleware.RequireRole(auth, http.HandlerFunc(h.Assignments.All),
 		domain.RoleChief, domain.RoleAssistant))
+	// карточка и действия над поручением; роль проверяет middleware, «своё ли поручение» — сервис
+	any3 := []domain.Role{domain.RoleChief, domain.RoleAssistant, domain.RoleExecutor}
+	assignment := h.Assignments
+	mux.Handle("GET /api/assignments/options", middleware.RequireRole(auth, http.HandlerFunc(assignment.Options), domain.RoleAssistant))
+	mux.Handle("GET /api/assignments/{id}", middleware.RequireRole(auth, http.HandlerFunc(assignment.Detail), any3...))
+	mux.Handle("GET /api/assignments/{id}/submissions/{sid}/file", middleware.RequireRole(auth, http.HandlerFunc(assignment.File), any3...))
+	mux.Handle("POST /api/assignments", middleware.RequireRole(auth, http.HandlerFunc(assignment.Create), domain.RoleAssistant))
+	mux.Handle("POST /api/assignments/{id}/postpone", middleware.RequireRole(auth, http.HandlerFunc(assignment.Postpone), domain.RoleAssistant))
+	mux.Handle("POST /api/assignments/{id}/accept", middleware.RequireRole(auth, assignment.Accept(), domain.RoleExecutor))
+	mux.Handle("POST /api/assignments/{id}/progress", middleware.RequireRole(auth, http.HandlerFunc(assignment.Progress), domain.RoleExecutor))
+	mux.Handle("POST /api/assignments/{id}/submit", middleware.RequireRole(auth, http.HandlerFunc(assignment.Submit), domain.RoleExecutor))
+	mux.Handle("POST /api/assignments/{id}/approve", middleware.RequireRole(auth, assignment.Approve(), domain.RoleChief))
+	mux.Handle("POST /api/assignments/{id}/return", middleware.RequireRole(auth, http.HandlerFunc(assignment.Return), domain.RoleChief))
+
 	mux.Handle("GET /api/dashboard", middleware.RequireRole(auth, http.HandlerFunc(h.Dashboard.Get),
 		domain.RoleChief))
 	mux.Handle("GET /api/my/assignments", middleware.RequireRole(auth, http.HandlerFunc(h.Assignments.Mine),
