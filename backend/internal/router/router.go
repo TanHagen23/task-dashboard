@@ -27,6 +27,8 @@ func New(h handler.Handlers, auth middleware.Authenticator) http.Handler {
 	// по ролям
 	mux.Handle("GET /api/assignments", middleware.RequireRole(auth, http.HandlerFunc(h.Assignments.All),
 		domain.RoleChief, domain.RoleAssistant))
+	mux.Handle("GET /api/dashboard", middleware.RequireRole(auth, http.HandlerFunc(h.Dashboard.Get),
+		domain.RoleChief))
 	mux.Handle("GET /api/my/assignments", middleware.RequireRole(auth, http.HandlerFunc(h.Assignments.Mine),
 		domain.RoleExecutor))
 

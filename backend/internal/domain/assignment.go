@@ -92,3 +92,16 @@ const (
 	ActionAssignmentReturned        = "order_returned"
 	ActionAssignmentDeadlineChanged = "order_deadline_changed"
 )
+
+// DashboardWeeks — сколько ближайших недель показывает дашборд.
+const DashboardWeeks = 4
+
+// WeekIndex говорит, в какую из ближайших недель попадает срок (0…3).
+// Неделя — 7 дней подряд, первая начинается сегодня. ok=false: срок уже прошёл или дальше.
+// Даты календарные, как в IsOverdue.
+func WeekIndex(due, today time.Time) (week int, ok bool) {
+	if due.Before(today) || !due.Before(today.AddDate(0, 0, 7*DashboardWeeks)) {
+		return 0, false
+	}
+	return int(due.Sub(today).Hours()/24) / 7, true
+}

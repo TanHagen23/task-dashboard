@@ -9,7 +9,7 @@
   --text-muted: #8f9bb3;
   --accent: #2fb5a3;
 
-  --status-new: var(--text-muted);
+  --status-new: #5f6b8c; /* темнее «в работе», чтобы не путались на кольце */
   --status-progress: #8fa3c8;
   --status-review: #e6b04b;
   --status-done: var(--accent);

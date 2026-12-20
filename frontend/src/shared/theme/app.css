@@ -296,6 +296,13 @@ h2 {
   min-width: 120px;
 }
 
+/* ширина под «100%»: иначе длина полоски зависит от числа */
+.progress > span {
+  min-width: 40px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 .progress progress {
   appearance: none;
   flex: 1;
@@ -394,5 +401,33 @@ h2 {
 
   .content {
     padding: 16px;
+  }
+}
+
+/* --- число на CSS-счётчике (shared/ui/Count) --- */
+
+@property --count {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+.count {
+  counter-reset: count var(--count);
+}
+
+.count::after {
+  content: counter(count);
+  content: counter(count) / ""; /* чтение с экрана берёт настоящий текст, не счётчик */
+}
+
+/* не display:none — текст должен читаться и копироваться */
+.count-value {
+  font-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .count {
+    transition: --count 700ms ease-out;
   }
 }

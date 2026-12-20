@@ -96,6 +96,7 @@ func newApp(t *testing.T, users fakeUsers, devLogin bool) http.Handler {
 		Health:      handler.NewHealthHandler(okHealth{}),
 		Auth:        handler.NewAuthHandler(auth, handler.AuthOptions{SessionTTL: time.Hour, DevLogin: devLogin}),
 		Assignments: handler.NewAssignmentHandler(assignments),
+		Dashboard:   handler.NewDashboardHandler(service.NewDashboardService(fakeAssignments{}, clock.Fixed(now))),
 	}, auth)
 }
 
@@ -153,6 +154,7 @@ func TestAccessByRole(t *testing.T) {
 	want := map[string]map[string]int{
 		"/api/auth/me":        {"аноним": unauth, "chief": ok, "assistant": ok, "head_a": ok},
 		"/api/assignments":    {"аноним": unauth, "chief": ok, "assistant": ok, "head_a": forbidden},
+		"/api/dashboard":      {"аноним": unauth, "chief": ok, "assistant": forbidden, "head_a": forbidden},
 		"/api/my/assignments": {"аноним": unauth, "chief": forbidden, "assistant": forbidden, "head_a": ok},
 	}
 	for path, byWho := range want {

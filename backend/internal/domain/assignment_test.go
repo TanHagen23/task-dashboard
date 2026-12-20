@@ -90,3 +90,20 @@ func TestProgressAllowed(t *testing.T) {
 		}
 	}
 }
+
+func TestWeekIndex(t *testing.T) {
+	today := time.Date(2026, 12, 17, 0, 0, 0, 0, time.UTC)
+	cases := []struct {
+		days int
+		week int
+		ok   bool
+	}{
+		{-1, 0, false}, {0, 0, true}, {6, 0, true}, {7, 1, true}, {20, 2, true}, {27, 3, true}, {28, 0, false},
+	}
+	for _, c := range cases {
+		week, ok := WeekIndex(today.AddDate(0, 0, c.days), today)
+		if week != c.week || ok != c.ok {
+			t.Errorf("срок через %d дн.: (%d, %v), ожидалось (%d, %v)", c.days, week, ok, c.week, c.ok)
+		}
+	}
+}

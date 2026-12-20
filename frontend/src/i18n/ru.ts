@@ -84,8 +84,6 @@ export const ru = {
   },
 
   dashboard: {
-    assignmentsCard: "Поручения",
-    assignmentsCardNote: "в работе",
     projectsCard: "Проекты",
     projectsCardNote: "активные",
     partnersCount: "компаний-партнёров",
@@ -94,6 +92,17 @@ export const ru = {
     assignmentsTable: "Поручения",
     projectsAndPartners: "Проекты и партнёры",
     overdueCount: "просрочено",
+    inReviewOverdue: "из них срок прошёл:",
+    inReviewNote: "ждут вашего решения",
+    totalNote: "всего поручений:",
+    donutCaption: "всего",
+    noDepartment: "Без отдела",
+    weeksTitle: "Сроки на 4 недели",
+    weeksNote: "Поручения по сроку, неделями начиная с сегодня",
+    weeksEmpty: "На ближайшие 4 недели сроков нет.",
+    updatedAt: "Обновлено в",
+    stale: "Не удалось обновить данные. На экране данные на",
+    empty: "Поручений пока нет. Когда помощник внесёт поручение, здесь появятся цифры, диаграммы и таблица.",
   },
 
   myAssignments: {

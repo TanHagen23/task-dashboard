@@ -6,4 +6,5 @@ type Handlers struct {
 	Health      *HealthHandler
 	Auth        *AuthHandler
 	Assignments *AssignmentHandler
+	Dashboard   *DashboardHandler
 }

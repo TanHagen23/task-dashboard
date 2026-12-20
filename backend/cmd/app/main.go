@@ -85,7 +85,9 @@ func run(cmd string) error {
 			return err
 		}
 		healthSvc := service.NewHealthService(repository.NewHealthRepository(pool))
-		assignmentSvc := service.NewAssignmentService(repository.NewAssignmentRepository(pool), clock.System{})
+		assignmentRepo := repository.NewAssignmentRepository(pool)
+		assignmentSvc := service.NewAssignmentService(assignmentRepo, clock.System{})
+		dashboardSvc := service.NewDashboardService(assignmentRepo, clock.System{})
 		handlers := handler.Handlers{
 			Health: handler.NewHealthHandler(healthSvc),
 			Auth: handler.NewAuthHandler(authSvc, handler.AuthOptions{
@@ -94,6 +96,7 @@ func run(cmd string) error {
 				DevLogin:     cfg.DevMode,
 			}),
 			Assignments: handler.NewAssignmentHandler(assignmentSvc),
+			Dashboard:   handler.NewDashboardHandler(dashboardSvc),
 		}
 		if cfg.DevMode {
 			log.Print("APP_ENV=dev: включён быстрый вход по ролям без пароля")

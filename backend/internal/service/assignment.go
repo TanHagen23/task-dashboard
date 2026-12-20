@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"time"
 
 	"taskdashboard/internal/clock"
 	"taskdashboard/internal/domain"
@@ -41,7 +42,10 @@ func (s *AssignmentService) Mine(ctx context.Context, userID int) ([]models.Assi
 }
 
 func (s *AssignmentService) views(list []models.Assignment) []models.AssignmentView {
-	today := clock.Today(s.clock)
+	return assignmentViews(list, clock.Today(s.clock))
+}
+
+func assignmentViews(list []models.Assignment, today time.Time) []models.AssignmentView {
 	out := make([]models.AssignmentView, 0, len(list)) // в JSON пустой список это [], а не null
 	for _, a := range list {
 		out = append(out, models.AssignmentView{
