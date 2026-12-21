@@ -39,10 +39,25 @@ export const ru = {
 
   nav: {
     label: "Разделы",
+    openMenu: "Открыть меню",
+    closeMenu: "Закрыть меню",
     dashboard: "Дашборд",
     assignments: "Поручения",
     projects: "Проекты",
     myAssignments: "Мои поручения",
+  },
+
+  // Меню пользователя в шапке (shared/layout/UserMenu)
+  userMenu: {
+    label: "{name}, {role}: меню пользователя",
+  },
+
+  // Подвал каждой страницы (shared/layout/Footer)
+  footer: {
+    org: "Служба связи при Правительстве Республики Таджикистан",
+    edition: "Демонстрационная версия",
+    copyright: "© 2026",
+    version: "версия {v}",
   },
 
   role: {

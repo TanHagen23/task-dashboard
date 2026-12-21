@@ -5,16 +5,18 @@ export type Role = "chief" | "assistant" | "executor";
 export interface Section {
   path: string;
   label: MessageKey;
+  /** Значок пункта меню (shared/layout/NavIcon). */
+  icon: "dashboard" | "assignments" | "projects" | "my";
   roles: readonly Role[];
 }
 
 // Единый список разделов: из него строятся меню, маршруты и их защита.
 // Это удобство интерфейса; настоящая проверка роли — на сервере.
 export const sections = {
-  dashboard: { path: "/dashboard", label: "nav.dashboard", roles: ["chief"] },
-  assignments: { path: "/assignments", label: "nav.assignments", roles: ["chief", "assistant"] },
-  projects: { path: "/projects", label: "nav.projects", roles: ["chief", "assistant"] },
-  myAssignments: { path: "/my", label: "nav.myAssignments", roles: ["executor"] },
+  dashboard: { path: "/dashboard", label: "nav.dashboard", icon: "dashboard", roles: ["chief"] },
+  assignments: { path: "/assignments", label: "nav.assignments", icon: "assignments", roles: ["chief", "assistant"] },
+  projects: { path: "/projects", label: "nav.projects", icon: "projects", roles: ["chief", "assistant"] },
+  myAssignments: { path: "/my", label: "nav.myAssignments", icon: "my", roles: ["executor"] },
 } as const satisfies Record<string, Section>;
 
 export const sectionsFor = (role: Role): Section[] =>

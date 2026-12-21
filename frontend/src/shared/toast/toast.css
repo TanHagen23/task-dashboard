@@ -3,7 +3,7 @@
 /* в body, рядом с окнами: поверх затемнения и не попадают под inert приложения */
 .toasts {
   position: fixed;
-  top: var(--space-4);
+  top: calc(var(--topbar-height) + var(--space-3)); /* под шапкой: не закрывают меню пользователя */
   right: var(--space-4);
   z-index: 100;
   width: min(var(--toast-width), calc(100vw - 2 * var(--space-4)));
