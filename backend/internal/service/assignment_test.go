@@ -260,12 +260,12 @@ func TestSubmit(t *testing.T) {
 	t.Run("с файлом", func(t *testing.T) {
 		e := newEnv()
 		e.put(1, domain.StatusInProgress, 60, day(20))
-		file := &Upload{Name: `C:\Users\boss\Документы\Акт приёмки.PDF`, Body: strings.NewReader("pdf-данные")}
+		file := &Upload{Name: `C:\Users\boss\Документы\Акт приёмки.PDF`, Body: strings.NewReader("%PDF-1.7 pdf-данные")}
 		if err := e.svc.Submit(ctx, headA, 1, SubmitInput{Note: "Акт во вложении", File: file}); err != nil {
 			t.Fatal(err)
 		}
 		subs, _ := e.repo.Submissions(ctx, 1)
-		if subs[0].FileName != "Акт приёмки.PDF" || subs[0].FileSize != int64(len("pdf-данные")) || e.files.Count() != 1 {
+		if subs[0].FileName != "Акт приёмки.PDF" || subs[0].FileSize != int64(len("%PDF-1.7 pdf-данные")) || e.files.Count() != 1 {
 			t.Errorf("файл: %+v, на диске %d", subs[0], e.files.Count())
 		}
 		if e.repo.Events(1)[0].Details["file"] != "Акт приёмки.PDF" {
@@ -295,7 +295,11 @@ func TestSubmit(t *testing.T) {
 		{"исполняемый файл", headA, domain.StatusInProgress, SubmitInput{Note: "x", File: &Upload{Name: "virus.exe", Body: strings.NewReader("MZ")}}, models.ErrFileType},
 		{"файл без расширения", headA, domain.StatusInProgress, SubmitInput{Note: "x", File: &Upload{Name: "noext", Body: strings.NewReader("a")}}, models.ErrFileType},
 		{"имя из одного пути", headA, domain.StatusInProgress, SubmitInput{Note: "x", File: &Upload{Name: "../", Body: strings.NewReader("a")}}, models.ErrFileType},
-		{"файл больше предела", headA, domain.StatusInProgress, SubmitInput{Note: "x", File: &Upload{Name: "big.zip", Body: strings.NewReader(strings.Repeat("0", MaxFileSize+1))}}, models.ErrFileTooLarge},
+		{"файл больше предела", headA, domain.StatusInProgress, SubmitInput{Note: "x", File: &Upload{Name: "big.zip", Body: strings.NewReader("PK\x03\x04" + strings.Repeat("0", MaxFileSize))}}, models.ErrFileTooLarge},
+		{".exe под видом .pdf", headA, domain.StatusInProgress, SubmitInput{Note: "x", File: &Upload{Name: "акт.pdf", Body: strings.NewReader("MZ\x90\x00\x03\x00")}}, models.ErrFileContent},
+		{".exe под видом .txt", headA, domain.StatusInProgress, SubmitInput{Note: "x", File: &Upload{Name: "отчёт.txt", Body: strings.NewReader("MZ\x90\x00\x03\x00")}}, models.ErrFileContent},
+		{"картинка под видом .docx", headA, domain.StatusInProgress, SubmitInput{Note: "x", File: &Upload{Name: "отчёт.docx", Body: strings.NewReader("\x89PNG\r\n\x1a\n")}}, models.ErrFileContent},
+		{"имя из одних невидимых символов", headA, domain.StatusInProgress, SubmitInput{Note: "x", File: &Upload{Name: "\u202e\u200b", Body: strings.NewReader("a")}}, models.ErrFileType},
 	}
 	for _, c := range rejects {
 		t.Run(c.name, func(t *testing.T) {
@@ -314,7 +318,7 @@ func TestSubmit(t *testing.T) {
 	t.Run("чужое поручение: файл не остаётся на диске", func(t *testing.T) {
 		e := newEnv()
 		e.put(1, domain.StatusInProgress, 50, day(20))
-		in := SubmitInput{Note: "x", File: &Upload{Name: "a.pdf", Body: strings.NewReader("data")}}
+		in := SubmitInput{Note: "x", File: &Upload{Name: "a.pdf", Body: strings.NewReader("%PDF-data")}}
 		if err := e.svc.Submit(ctx, headB, 1, in); !errors.Is(err, models.ErrNotFound) {
 			t.Errorf("%v", err)
 		}
@@ -327,7 +331,7 @@ func TestSubmit(t *testing.T) {
 		e := newEnv()
 		e.put(1, domain.StatusInProgress, 50, day(20))
 		e.repo.FailApply = errors.New("БД недоступна")
-		in := SubmitInput{Note: "x", File: &Upload{Name: "a.pdf", Body: strings.NewReader("data")}}
+		in := SubmitInput{Note: "x", File: &Upload{Name: "a.pdf", Body: strings.NewReader("%PDF-data")}}
 		if err := e.svc.Submit(ctx, headA, 1, in); err == nil {
 			t.Fatal("ожидалась ошибка")
 		}
@@ -488,7 +492,7 @@ func TestDetail(t *testing.T) {
 	e := newEnv()
 	e.put(1, domain.StatusInReview, 90, day(20))
 	_ = e.svc.Return(ctx, chief, 1, "Доработать")
-	_ = e.svc.Submit(ctx, headA, 1, SubmitInput{Note: "Доработано", File: &Upload{Name: "акт.pdf", Body: strings.NewReader("x")}})
+	_ = e.svc.Submit(ctx, headA, 1, SubmitInput{Note: "Доработано", File: &Upload{Name: "акт.pdf", Body: strings.NewReader("%PDF-x")}})
 
 	d, err := e.svc.Detail(ctx, chief, 1)
 	if err != nil {
@@ -527,7 +531,7 @@ func TestDetail(t *testing.T) {
 func TestOpenFileAccess(t *testing.T) {
 	e := newEnv()
 	e.put(1, domain.StatusInProgress, 50, day(20))
-	_ = e.svc.Submit(ctx, headA, 1, SubmitInput{Note: "с файлом", File: &Upload{Name: "a.pdf", Body: strings.NewReader("data")}})
+	_ = e.svc.Submit(ctx, headA, 1, SubmitInput{Note: "с файлом", File: &Upload{Name: "a.pdf", Body: strings.NewReader("%PDF-data")}})
 	e.put(2, domain.StatusInProgress, 50, day(20))
 	_ = e.svc.Submit(ctx, headA, 2, SubmitInput{Note: "без файла"})
 

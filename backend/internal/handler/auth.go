@@ -121,7 +121,9 @@ func (h *AuthHandler) setSession(w http.ResponseWriter, token string, maxAge int
 	})
 }
 
-// decodeJSON принимает только application/json: чужая HTML-форма такой запрос отправить не может.
+// decodeJSON принимает только application/json и тело до 16 КБ. От подделки запросов с чужих
+// страниц (CSRF) защищает не он, а middleware.SameOrigin: он стоит перед всеми изменяющими
+// запросами, в том числе без тела («Принято», «Подтвердить») и с формой (сдача с файлом).
 func decodeJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	if ct, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); ct != "application/json" {
 		respond.Error(w, http.StatusUnsupportedMediaType, "bad_content_type")

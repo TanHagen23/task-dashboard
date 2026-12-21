@@ -103,6 +103,8 @@ function ProgressForm({ id, current, ...rest }: FormProps & { current: number })
     <ModalForm
       submitLabel={t("action.save")}
       success={t("toast.progress", { n: Number(value) })}
+      // пустое поле дало бы Number("") === 0 и молча сбросило прогресс; диапазон проверит сервер
+      validate={() => (/^\d+$/.test(value.trim()) ? null : t("form.progressInvalid"))}
       onSubmit={() => setProgress(id, Number(value))}
       {...rest}
     >

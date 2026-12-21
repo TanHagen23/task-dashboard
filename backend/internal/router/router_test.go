@@ -111,6 +111,7 @@ func newAppWithStore(t *testing.T, users fakeUsers, devLogin bool) (http.Handler
 
 func do(app http.Handler, method, path, body string, cookie *http.Cookie) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.Header.Set("Sec-Fetch-Site", "same-origin") // запрос со страницы приложения (см. middleware.SameOrigin)
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -215,6 +216,7 @@ func TestLogin(t *testing.T) {
 	// HTML-форма с чужого сайта не пройдёт
 	form := httptest.NewRequest(http.MethodPost, "/api/auth/login", strings.NewReader("login=chief&password="+password))
 	form.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	form.Header.Set("Sec-Fetch-Site", "same-origin") // проверяем именно тип содержимого
 	rec := httptest.NewRecorder()
 	app.ServeHTTP(rec, form)
 	if rec.Code != http.StatusUnsupportedMediaType {

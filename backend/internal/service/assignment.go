@@ -55,12 +55,6 @@ const (
 	MaxFileSize = 10 << 20
 )
 
-// Файлы только документов, таблиц, картинок и архивов. Отдаются всегда как скачивание.
-var allowedExt = map[string]bool{
-	".pdf": true, ".doc": true, ".docx": true, ".xls": true, ".xlsx": true, ".ppt": true, ".pptx": true,
-	".txt": true, ".csv": true, ".png": true, ".jpg": true, ".jpeg": true, ".zip": true,
-}
-
 // --- чтение ---
 
 // All — все поручения (начальник Службы и помощник).
@@ -297,8 +291,12 @@ func (s *AssignmentService) Submit(ctx context.Context, actor models.User, id in
 		return err
 	}
 	var name string
+	var body io.Reader
 	if in.File != nil {
 		if name, err = fileName(in.File.Name); err != nil {
+			return err
+		}
+		if body, err = checkContent(strings.ToLower(path.Ext(name)), in.File.Body); err != nil {
 			return err
 		}
 	}
@@ -306,7 +304,7 @@ func (s *AssignmentService) Submit(ctx context.Context, actor models.User, id in
 	// сначала файл на диск, потом запись в БД; если БД откажет, файл убираем
 	var stored *models.StoredFile
 	if in.File != nil {
-		key, size, err := s.files.Save(in.File.Body, MaxFileSize)
+		key, size, err := s.files.Save(body, MaxFileSize)
 		if errors.Is(err, filestore.ErrTooLarge) {
 			return models.ErrFileTooLarge
 		}
@@ -484,11 +482,13 @@ func hasPerson(list []models.Person, id int) bool {
 	return false
 }
 
-// fileName оставляет для показа только имя без пути и управляющих символов и проверяет тип по расширению.
+// fileName оставляет для показа только имя без пути, управляющих и невидимых символов форматирования
+// и проверяет, что расширение из списка (содержимое сверяет checkContent).
+// Символы категории Cf убираются, иначе U+202E развернёт имя: «акт» + U+202E + «fdp.txt» покажется как «актtxt.pdf».
 func fileName(raw string) (string, error) {
 	raw = strings.ReplaceAll(raw, `\`, "/")
 	name := strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
 			return -1
 		}
 		return r
@@ -497,7 +497,7 @@ func fileName(raw string) (string, error) {
 	if name == "" || name == "." || name == "/" {
 		return "", models.ErrFileType
 	}
-	if !allowedExt[strings.ToLower(path.Ext(name))] {
+	if fileKinds[strings.ToLower(path.Ext(name))] == nil {
 		return "", models.ErrFileType
 	}
 	if r := []rune(name); len(r) > maxNameRunes {

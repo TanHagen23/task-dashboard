@@ -106,7 +106,17 @@ func run(cmd string) error {
 		if cfg.DevMode {
 			log.Print("APP_ENV=dev: включён быстрый вход по ролям без пароля")
 		}
-		srv := &http.Server{Addr: cfg.HTTPAddr, Handler: router.New(handlers, authSvc), ReadHeaderTimeout: 5 * time.Second}
+		// Таймауты с запасом под файл до 10 МБ: 2 минуты на чтение — это 10 МБ даже на ~0,7 Мбит/с.
+		// Отсчёт WriteTimeout начинается после заголовков запроса и включает чтение тела,
+		// поэтому он больше ReadTimeout: после загрузки остаётся время на ответ и скачивание.
+		srv := &http.Server{
+			Addr:              cfg.HTTPAddr,
+			Handler:           router.New(handlers, authSvc),
+			ReadHeaderTimeout: 5 * time.Second,
+			ReadTimeout:       2 * time.Minute,
+			WriteTimeout:      3 * time.Minute,
+			IdleTimeout:       2 * time.Minute,
+		}
 		go func() {
 			<-ctx.Done()
 			shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

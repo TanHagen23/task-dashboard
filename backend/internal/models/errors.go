@@ -28,6 +28,7 @@ var (
 	ErrNoteTooLong       = rule("note_too_long")
 	ErrReasonRequired    = rule("reason_required")
 	ErrReasonTooLong     = rule("reason_too_long")
+	ErrProgressInvalid   = rule("progress_invalid") // нет числа, null, строка или дробь: не считать это нулём
 	ErrProgressRange     = rule("progress_out_of_range")
 	ErrProgressUnchanged = rule("progress_unchanged")
 	ErrBadDate           = rule("bad_date")
@@ -37,6 +38,7 @@ var (
 	ErrGivenByInvalid    = rule("given_by_invalid")
 	ErrFileTooLarge      = rule("file_too_large")
 	ErrFileType          = rule("file_type_not_allowed")
+	ErrFileContent       = rule("file_content_mismatch") // первые байты не совпадают с расширением
 )
 
 // Is позволяет errors.Is(err, models.ErrInvalidTransition) сравнивать по коду.

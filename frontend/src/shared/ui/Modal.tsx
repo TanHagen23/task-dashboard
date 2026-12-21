@@ -181,11 +181,13 @@ function ModalWindow({
  * Форма в окне: отправка блокируется на время запроса, ошибка — внутри окна,
  * после успеха — тост, затем onDone (закрыть окно и обновить данные).
  * Ошибку сервера тостом дополнительно покажет слой запросов.
+ * validate — своя проверка до запроса: вернула текст — запрос не уходит, текст в окне и тостом.
  */
 export function ModalForm({
   submitLabel,
   success,
   onSubmit,
+  validate,
   onDone,
   onFailed,
   onCancel,
@@ -195,6 +197,8 @@ export function ModalForm({
   submitLabel: string;
   success: string;
   onSubmit: () => Promise<unknown>;
+  /** Проверка полей до отправки: текст ошибки или null. */
+  validate?: () => string | null;
   onDone: () => void;
   /** После отказа: например перечитать карточку, статус мог измениться у другого пользователя. */
   onFailed?: () => void;
@@ -210,6 +214,12 @@ export function ModalForm({
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
+    const invalid = validate?.();
+    if (invalid) {
+      setError(invalid);
+      toast.error(invalid);
+      return;
+    }
     setBusy(true);
     setError("");
     try {

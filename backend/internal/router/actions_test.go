@@ -43,6 +43,7 @@ func formReq(path, note, fileName, fileBody string) request {
 
 func (q request) send(app http.Handler, cookie *http.Cookie) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(q.method, q.path, bytes.NewReader(q.body))
+	req.Header.Set("Sec-Fetch-Site", "same-origin") // запрос со страницы приложения (см. middleware.SameOrigin)
 	if q.contentType != "" {
 		req.Header.Set("Content-Type", q.contentType)
 	}
@@ -182,12 +183,18 @@ func TestErrorCodes(t *testing.T) {
 		{"перенос без причины", domain.StatusInProgress, "assistant", jsonReq("POST", "/api/assignments/3/postpone", `{"dueOn":"2026-12-31","reason":""}`), 422, "reason_required"},
 		{"перенос в прошлое", domain.StatusInProgress, "assistant", jsonReq("POST", "/api/assignments/3/postpone", `{"dueOn":"2026-12-01","reason":"x"}`), 422, "due_in_past"},
 		{"плохой файл", domain.StatusInProgress, "head_a", formReq("/api/assignments/3/submit", "x", "tool.exe", "MZ"), 422, "file_type_not_allowed"},
-		{"файл больше предела", domain.StatusInProgress, "head_a", formReq("/api/assignments/3/submit", "x", "big.zip", strings.Repeat("0", service.MaxFileSize+1)), 413, "file_too_large"},
-		{"тело больше предела", domain.StatusInProgress, "head_a", formReq("/api/assignments/3/submit", "x", "big.zip", strings.Repeat("0", service.MaxFileSize+(2<<20))), 413, "file_too_large"},
+		{".exe под видом .pdf", domain.StatusInProgress, "head_a", formReq("/api/assignments/3/submit", "x", "акт.pdf", "MZ\x90\x00\x03"), 422, "file_content_mismatch"},
+		{"файл больше предела", domain.StatusInProgress, "head_a", formReq("/api/assignments/3/submit", "x", "big.zip", "PK\x03\x04"+strings.Repeat("0", service.MaxFileSize)), 413, "file_too_large"},
+		{"тело больше предела", domain.StatusInProgress, "head_a", formReq("/api/assignments/3/submit", "x", "big.zip", "PK\x03\x04"+strings.Repeat("0", service.MaxFileSize+(2<<20))), 413, "file_too_large"},
 		{"создание без сути", domain.StatusNew, "assistant", jsonReq("POST", "/api/assignments", `{"title":"","assigneeId":4,"givenById":1,"dueOn":"2026-12-30"}`), 422, "title_required"},
 		{"создание: начальник отдела не из списка", domain.StatusNew, "assistant", jsonReq("POST", "/api/assignments", `{"title":"Суть","assigneeId":2,"givenById":1,"dueOn":"2026-12-30"}`), 422, "assignee_invalid"},
 		{"битый JSON", domain.StatusNew, "assistant", jsonReq("POST", "/api/assignments", `{"title":`), 400, "bad_request"},
-		{"JSON не тем типом", domain.StatusInProgress, "head_a", jsonReq("POST", "/api/assignments/3/progress", `{"progress":"много"}`), 400, "bad_request"},
+		{"прогресс строкой", domain.StatusInProgress, "head_a", jsonReq("POST", "/api/assignments/3/progress", `{"progress":"много"}`), 422, "progress_invalid"},
+		{"прогресс числом в строке", domain.StatusInProgress, "head_a", jsonReq("POST", "/api/assignments/3/progress", `{"progress":"40"}`), 422, "progress_invalid"},
+		{"прогресс дробью", domain.StatusInProgress, "head_a", jsonReq("POST", "/api/assignments/3/progress", `{"progress":4.5}`), 422, "progress_invalid"},
+		{"прогресс null", domain.StatusInProgress, "head_a", jsonReq("POST", "/api/assignments/3/progress", `{"progress":null}`), 422, "progress_invalid"},
+		{"прогресса нет", domain.StatusInProgress, "head_a", jsonReq("POST", "/api/assignments/3/progress", `{}`), 422, "progress_invalid"},
+		{"JSON не тем типом", domain.StatusInProgress, "assistant", jsonReq("POST", "/api/assignments/3/postpone", `{"dueOn":20261231,"reason":"x"}`), 400, "bad_request"},
 		{"не JSON", domain.StatusNew, "assistant", request{method: "POST", path: "/api/assignments", contentType: "text/plain", body: []byte(`{}`)}, 415, "bad_content_type"},
 		{"сдача не формой", domain.StatusInProgress, "head_a", jsonReq("POST", "/api/assignments/3/submit", `{"note":"x"}`), 415, "bad_content_type"},
 		{"нет такого поручения", domain.StatusNew, "chief", jsonReq("GET", "/api/assignments/999", ""), 404, "not_found"},
@@ -213,7 +220,7 @@ func TestUploadAndDownload(t *testing.T) {
 	prepare(store, domain.StatusInProgress)
 	s := sessions(t, app)
 
-	rec := formReq("/api/assignments/3/submit", "Акт во вложении", "Акт приёмки.pdf", "PDFDATA").send(app, s["head_a"])
+	rec := formReq("/api/assignments/3/submit", "Акт во вложении", "Акт приёмки.pdf", "%PDF-DATA").send(app, s["head_a"])
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("сдача: %d %s", rec.Code, rec.Body)
 	}
@@ -230,7 +237,7 @@ func TestUploadAndDownload(t *testing.T) {
 	url := fmt.Sprintf("/api/assignments/3/submissions/%d/file", d.Submissions[0].ID)
 	for _, who := range []string{"chief", "assistant", "head_a"} {
 		rec := jsonReq("GET", url, "").send(app, s[who])
-		if rec.Code != 200 || rec.Body.String() != "PDFDATA" {
+		if rec.Code != 200 || rec.Body.String() != "%PDF-DATA" {
 			t.Errorf("%s: %d %q", who, rec.Code, rec.Body)
 		}
 		h := rec.Header()

@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"mime"
@@ -114,11 +115,16 @@ func (h *AssignmentHandler) Approve() http.HandlerFunc {
 }
 
 func (h *AssignmentHandler) Progress(w http.ResponseWriter, r *http.Request) {
+	// Сырое значение, а не int: в int отсутствующее поле и null молча стали бы нулём.
 	var body struct {
-		Progress int `json:"progress"`
+		Progress json.RawMessage `json:"progress"`
 	}
 	h.withJSON(w, r, &body, func(u models.User, id int) error {
-		return h.svc.SetProgress(r.Context(), u, id, body.Progress)
+		progress, err := strconv.Atoi(string(body.Progress)) // только целое число: не "40", не 4.5, не null
+		if err != nil {
+			return models.ErrProgressInvalid
+		}
+		return h.svc.SetProgress(r.Context(), u, id, progress)
 	})
 }
 

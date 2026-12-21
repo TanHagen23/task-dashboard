@@ -46,5 +46,6 @@ func New(h handler.Handlers, auth middleware.Authenticator) http.Handler {
 	mux.Handle("GET /api/my/assignments", middleware.RequireRole(auth, http.HandlerFunc(h.Assignments.Mine),
 		domain.RoleExecutor))
 
-	return mux
+	// все изменяющие запросы, включая вход и выход, — только со страницы приложения (CSRF)
+	return middleware.SameOrigin(mux)
 }
