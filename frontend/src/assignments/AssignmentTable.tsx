@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { t } from "../i18n";
 import { formatDate, ruPlural } from "../shared/format";
 import { Count } from "../shared/ui/Count";
+import { DueDate } from "./DueDate";
 import { StatusBadge } from "./StatusBadge";
 import type { Assignment } from "./types";
 import "./assignments.css";
@@ -110,9 +111,8 @@ export function AssignmentTable({
                   {a.givenBy}
                   <small>{formatDate(a.givenOn)}</small>
                 </td>
-                <td data-label={t("assignment.due")} className={a.overdue ? "nowrap overdue-date" : "nowrap"}>
-                  {formatDate(a.dueOn)}
-                  {note && <small className="deadline-note">{note}</small>}
+                <td data-label={t("assignment.due")} className="nowrap">
+                  <DueDate a={a} note={note} />
                 </td>
                 {!statusBesideProgress && (
                   <td>

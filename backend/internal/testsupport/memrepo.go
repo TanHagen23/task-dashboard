@@ -1,5 +1,5 @@
 // Package testsupport — подставные хранилища для тестов: данные в памяти вместо PostgreSQL и диска.
-// Подставная БД повторяет CHECK-ограничения настоящей схемы (migrations/0001_init.sql),
+// Подставная БД повторяет CHECK-ограничения настоящей схемы (migrations/*.sql),
 // поэтому тест падает, если сервис пытается записать то, что настоящая БД отвергла бы.
 package testsupport
 
@@ -29,9 +29,11 @@ type MemRepo struct {
 	Log         []Logged
 	ExecutorsOf []models.Person
 	ChiefsOf    []models.Person
-	FailApply   error // если задано, Apply отказывает после решения сервиса (как сбой БД)
-	nextID      int
-	nextSub     int
+	// EmptyDepartments — отделы без начальника (для страницы «Отделы»)
+	EmptyDepartments []string
+	FailApply        error // если задано, Apply отказывает после решения сервиса (как сбой БД)
+	nextID           int
+	nextSub          int
 }
 
 func NewMemRepo() *MemRepo {
@@ -81,15 +83,26 @@ func (m *MemRepo) withCounts(a models.Assignment) models.Assignment {
 	return a
 }
 
+// All — без архивных, как в настоящем репозитории.
 func (m *MemRepo) All(context.Context) ([]models.Assignment, error) {
+	return m.filter(func(a models.Assignment) bool { return a.ArchivedAt == nil }), nil
+}
+
+func (m *MemRepo) Archived(context.Context) ([]models.Assignment, error) {
+	return m.filter(func(a models.Assignment) bool { return a.ArchivedAt != nil }), nil
+}
+
+func (m *MemRepo) filter(keep func(models.Assignment) bool) []models.Assignment {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var out []models.Assignment
 	for _, a := range m.Items {
-		out = append(out, m.withCounts(a))
+		if keep(a) {
+			out = append(out, m.withCounts(a))
+		}
 	}
 	sortByID(out)
-	return out, nil
+	return out
 }
 
 func (m *MemRepo) ByAssignee(_ context.Context, userID int) ([]models.Assignment, error) {
@@ -182,6 +195,15 @@ func (m *MemRepo) Apply(_ context.Context, id int, decide func(models.Assignment
 	if ch.CompletedAt != nil {
 		next.CompletedAt = ch.CompletedAt
 	}
+	switch {
+	case ch.Unarchive:
+		next.ArchivedAt, next.ArchivedBy = nil, ""
+	case ch.ArchivedAt != nil:
+		next.ArchivedAt = ch.ArchivedAt
+		if ch.ArchivedBy != nil {
+			next.ArchivedBy = fmt.Sprintf("user-%d", *ch.ArchivedBy)
+		}
+	}
 	if err := checkConstraints(next); err != nil {
 		return err
 	}
@@ -244,6 +266,10 @@ func checkConstraints(a models.Assignment) error {
 		return errors.New("CHECK: исполнено без completed_at")
 	case a.DueOn.Before(a.GivenOn):
 		return errors.New("CHECK: срок раньше даты поручения")
+	case (a.ArchivedAt == nil) != (a.ArchivedBy == ""):
+		return errors.New("CHECK: archived_at без archived_by или наоборот")
+	case a.ArchivedAt != nil && a.Status != domain.StatusDone:
+		return errors.New("CHECK: в архиве не исполненное")
 	}
 	return nil
 }
@@ -297,3 +323,60 @@ func (f *MemFiles) Count() int {
 
 // Day — календарная дата 00:00 UTC, как отдаёт pgx для DATE.
 func Day(y int, m time.Month, d int) time.Time { return time.Date(y, m, d, 0, 0, 0, 0, time.UTC) }
+
+// Departments — отделы из ExecutorsOf (у каждого исполнителя свой отдел) и EmptyDepartments без начальника.
+func (m *MemRepo) Departments(context.Context) ([]models.Department, error) {
+	var out []models.Department
+	for i, p := range m.ExecutorsOf {
+		out = append(out, models.Department{ID: i + 1, Name: p.Department, HeadID: p.ID, Head: p.FullName})
+	}
+	for i, name := range m.EmptyDepartments {
+		out = append(out, models.Department{ID: 100 + i, Name: name})
+	}
+	return out, nil
+}
+
+// Activity и CountActivity повторяют отбор настоящего запроса (repository/activity.go) по журналу в памяти.
+func (m *MemRepo) Activity(_ context.Context, f models.ActivityFilter) ([]models.ActivityRow, error) {
+	rows := m.activity(f)
+	if f.Offset >= len(rows) {
+		return []models.ActivityRow{}, nil
+	}
+	return rows[f.Offset:min(len(rows), f.Offset+f.Limit)], nil
+}
+
+func (m *MemRepo) CountActivity(_ context.Context, f models.ActivityFilter) (int, error) {
+	return len(m.activity(f)), nil
+}
+
+func (m *MemRepo) activity(f models.ActivityFilter) []models.ActivityRow {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []models.ActivityRow
+	for i := len(m.Log) - 1; i >= 0; i-- { // новые сверху; при равном времени — позже добавленные
+		e := m.Log[i]
+		a := m.Items[e.EntityID]
+		actor := fmt.Sprintf("user-%d", e.ActorID)
+		reason, _ := e.Details["reason"].(string)
+		text := strings.ReplaceAll(strings.ToLower(strings.Join([]string{a.Number, a.Title, actor, reason}, " ")), "ё", "е")
+		switch {
+		case f.Action != "" && e.Action != f.Action,
+			f.AssigneeID != 0 && a.AssigneeID != f.AssigneeID,
+			f.From != nil && e.At.Before(*f.From),
+			f.Until != nil && !e.At.Before(*f.Until),
+			f.Query != "" && !strings.Contains(text, f.Query):
+			continue
+		}
+		out = append(out, models.ActivityRow{
+			ID: int64(i + 1), At: e.At, Actor: actor, Action: e.Action, Details: e.Details,
+			AssignmentID: a.ID, Number: a.Number, Title: a.Title, Archived: a.ArchivedAt != nil,
+		})
+	}
+	// сортировка по времени (новые сверху); порядок добавления сохраняется при равном времени
+	for i := 1; i < len(out); i++ {
+		for j := i; j > 0 && out[j].At.After(out[j-1].At); j-- {
+			out[j], out[j-1] = out[j-1], out[j]
+		}
+	}
+	return out
+}

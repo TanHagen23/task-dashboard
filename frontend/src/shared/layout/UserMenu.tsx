@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useAuth, useUser } from "../../auth/AuthContext";
 import { t } from "../../i18n";
-import { NavIcon } from "./NavIcon";
+import { Icon } from "../ui/Icon";
 
 const ITEMS = '[role="menuitem"]:not([disabled])';
 
@@ -97,7 +97,7 @@ export function UserMenu() {
           <span>{role}</span>
         </span>
         <span className="avatar" aria-hidden="true">
-          <NavIcon name="user" />
+          <Icon name="user" />
         </span>
       </button>
       <div id={menuId} ref={menu} className="user-menu" role="menu" aria-labelledby={headId} onKeyDown={onMenuKey}>
@@ -108,7 +108,7 @@ export function UserMenu() {
         </div>
         <div className="user-menu-separator" role="separator" />
         <button type="button" role="menuitem" tabIndex={-1} className="user-menu-item user-menu-logout" onClick={() => void onLogout()}>
-          <NavIcon name="logout" />
+          <Icon name="logout" />
           <span>{t("auth.logout")}</span>
         </button>
       </div>

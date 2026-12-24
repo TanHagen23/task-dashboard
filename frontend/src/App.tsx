@@ -3,10 +3,17 @@ import { AssignmentDetailPage } from "./assignments/AssignmentDetailPage";
 import { AssignmentsPage } from "./assignments/AssignmentsPage";
 import { MyAssignmentsPage } from "./assignments/MyAssignmentsPage";
 import { AuthProvider } from "./auth/AuthContext";
-import { HomeRedirect, RequireAuth, RequireRole, SessionGate } from "./auth/guards";
+import {
+  HomeRedirect,
+  RequireAuth,
+  RequireRole,
+  SessionGate,
+} from "./auth/guards";
 import { LoginPage } from "./auth/LoginPage";
 import { sections } from "./auth/roles";
 import { DashboardPage } from "./dashboard/DashboardPage";
+import { DepartmentsPage } from "./departments/DepartmentsPage";
+import { JournalPage } from "./journal/JournalPage";
 import { ProjectsPage } from "./projects/ProjectsPage";
 import { AppLayout } from "./shared/layout/AppLayout";
 import { ToastProvider } from "./shared/toast/ToastProvider";
@@ -16,14 +23,24 @@ const pages = [
   { ...sections.dashboard, element: <DashboardPage /> },
   { ...sections.assignments, element: <AssignmentsPage /> },
   { ...sections.projects, element: <ProjectsPage /> },
+  { ...sections.departments, element: <DepartmentsPage /> },
+  { ...sections.journal, element: <JournalPage /> },
   { ...sections.myAssignments, element: <MyAssignmentsPage /> },
 ];
 
 // Страницы без пункта меню: карточка поручения. Роль проверяет и сервер.
 // «Новое поручение» — окно на странице «Поручения», отдельной страницы нет.
 const subPages = [
-  { path: "/assignments/:id", roles: ["chief", "assistant"] as const, element: <AssignmentDetailPage /> },
-  { path: "/my/:id", roles: ["executor"] as const, element: <AssignmentDetailPage /> },
+  {
+    path: "/assignments/:id",
+    roles: ["chief", "assistant"] as const,
+    element: <AssignmentDetailPage />,
+  },
+  {
+    path: "/my/:id",
+    roles: ["executor"] as const,
+    element: <AssignmentDetailPage />,
+  },
 ];
 
 export function App() {
@@ -32,25 +49,31 @@ export function App() {
       {/* выше роутера: тост остаётся при переходе на другую страницу */}
       <ToastProvider>
         <BrowserRouter>
-        <AuthProvider>
-          <SessionGate>
-            <Routes>
-              <Route path="/login" element={<LoginPage />} />
-              <Route
-                element={
-                  <RequireAuth>
-                    <AppLayout />
-                  </RequireAuth>
-                }
-              >
-                {[...pages, ...subPages].map((p) => (
-                  <Route key={p.path} path={p.path} element={<RequireRole roles={p.roles}>{p.element}</RequireRole>} />
-                ))}
-                <Route path="*" element={<HomeRedirect />} />
-              </Route>
-            </Routes>
-          </SessionGate>
-        </AuthProvider>
+          <AuthProvider>
+            <SessionGate>
+              <Routes>
+                <Route path="/login" element={<LoginPage />} />
+                <Route
+                  element={
+                    <RequireAuth>
+                      <AppLayout />
+                    </RequireAuth>
+                  }
+                >
+                  {[...pages, ...subPages].map((p) => (
+                    <Route
+                      key={p.path}
+                      path={p.path}
+                      element={
+                        <RequireRole roles={p.roles}>{p.element}</RequireRole>
+                      }
+                    />
+                  ))}
+                  <Route path="*" element={<HomeRedirect />} />
+                </Route>
+              </Routes>
+            </SessionGate>
+          </AuthProvider>
         </BrowserRouter>
       </ToastProvider>
     </ErrorBoundary>

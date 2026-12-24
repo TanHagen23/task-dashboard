@@ -44,6 +44,8 @@ export const ru = {
     dashboard: "Дашборд",
     assignments: "Поручения",
     projects: "Проекты",
+    departments: "Отделы",
+    journal: "Журнал",
     myAssignments: "Мои поручения",
   },
 
@@ -82,6 +84,14 @@ export const ru = {
     deadlineChanged: "срок менялся ({n} {times})",
     times: { one: "раз", few: "раза", many: "раз" },
     reviewEvidence: "Доказательство",
+    department: "Отдел",
+  },
+
+  // Метка у даты срока (assignments/DueDate). «дн.» — сокращение, форма слова от числа не зависит.
+  deadline: {
+    overdue: "Просрочено {n} дн.",
+    today: "Сегодня",
+    soon: "Осталось {n} дн.",
   },
 
   // Статусы. «Просрочено» не хранится в БД, а вычисляется по сроку.
@@ -108,6 +118,109 @@ export const ru = {
     open: "Открыть",
     newAssignment: "Новое поручение",
     sending: "Отправка…",
+    archive: "В архив",
+    unarchive: "Вернуть из архива",
+  },
+
+  // Иконки в колонке «Действия»: подсказка (title) и подпись для скринридера с номером поручения
+  rowAction: {
+    column: "Действия",
+    open: "Открыть",
+    postpone: "Перенести срок",
+    archive: "В архив",
+    unarchive: "Вернуть из архива",
+    accept: "Принято",
+    label: "{action}: {number}",
+  },
+
+  // Панель над таблицей (shared/ui/ListToolbar)
+  list: {
+    search: "Поиск",
+    searchPlaceholder: "Номер или суть поручения",
+    allDepartments: "Все отделы",
+    notFound: "Ничего не найдено. Измените поиск или фильтр.",
+    reset: "Сбросить",
+    // постраничный вывод (shared/ui/Pagination)
+    pagesLabel: "Страницы",
+    prev: "Назад",
+    next: "Вперёд",
+    shown: "Показано {from}–{to} из {total}",
+    pageOf: "Страница {page} из {pages}",
+  },
+
+  // Журнал действий (journal/JournalPage). Заголовок страницы — «Журнал действий», пункт меню — «Журнал».
+  journal: {
+    title: "Журнал действий",
+    subtitle: "Все события по поручениям, новые сверху. Журнал только для чтения.",
+    tableLabel: "Журнал действий",
+    searchPlaceholder: "Номер, суть, кто или причина",
+    filtersLabel: "Фильтры журнала",
+    allActions: "Все действия",
+    allExecutors: "Все исполнители",
+    actionFilter: "Действие",
+    executorFilter: "Исполнитель",
+    period: "Период",
+    from: "С даты",
+    to: "По дату",
+    empty: "В журнале пока нет событий.",
+    when: "Дата и время",
+    who: "Кто",
+    action: "Действие",
+    assignment: "Поручение",
+    details: "Подробности",
+    archivedMark: "в архиве",
+    reason: "Причина",
+    file: "Файл",
+    implicit: "при сдаче на проверку",
+  },
+
+  // Действия журнала короткими подписями (колонка «Действие» и фильтр)
+  journalAction: {
+    order_created: "Поручение создано",
+    order_accepted: "Принято в работу",
+    order_progress_changed: "Прогресс изменён",
+    order_submitted: "Сдано на проверку",
+    order_returned: "Возвращено на доработку",
+    order_approved: "Исполнение подтверждено",
+    order_deadline_changed: "Срок перенесён",
+    order_archived: "Перенесено в архив",
+    order_unarchived: "Возвращено из архива",
+  },
+
+  // Страница «Отделы» (departments/DepartmentsPage)
+  departments: {
+    title: "Отделы",
+    subtitle: "Загрузка отделов по поручениям. Архивные не считаются.",
+    tableLabel: "Список отделов",
+    name: "Отдел",
+    head: "Начальник",
+    inWork: "В работе",
+    inReview: "На проверке",
+    overdue: "Просрочено",
+    done: "Исполнено",
+    load: "Загрузка",
+    noHead: "не назначен",
+    empty: "Отделов нет.",
+    open: "Поручения отдела",
+    loadLabel: "Всего {total}: в работе {inWork}, на проверке {inReview}, просрочено {overdue}, исполнено {done}",
+    loadEmpty: "Поручений нет",
+  },
+
+  // Колокольчик в шапке (notifications/Bell)
+  bell: {
+    label: "Уведомления",
+    labelCount: "Уведомления: {n}",
+    title: "Требует внимания",
+    empty: "Сейчас ничего не требует внимания.",
+    due: "срок",
+    reason: "Причина",
+    kind: {
+      in_review: "На проверке",
+      overdue: "Просрочено",
+      due_soon: "Скоро срок",
+      new: "Новое",
+      returned: "Возвращено",
+    },
   },
 
   dashboard: {
@@ -146,8 +259,11 @@ export const ru = {
   assignmentsPage: {
     tabAll: "Все",
     tabReview: "На проверке",
+    tabArchive: "Архив",
     tabsLabel: "Фильтр поручений",
     reviewEmpty: "Поручений на проверке нет.",
+    archiveEmpty: "В архиве пусто. Исполненные поручения переносит в архив помощник.",
+    tableLabel: "Список поручений",
   },
 
   newAssignment: {
@@ -176,6 +292,9 @@ export const ru = {
     download: "Скачать",
     history: "История",
     historyEmpty: "Событий пока нет.",
+    archived: "В архиве",
+    archivedSince: "с {date} · {name}",
+    archivedNote: "Его нет в списках и на дашборде.",
     reason: "Причина",
     saved: "Готово.",
   },
@@ -219,6 +338,8 @@ export const ru = {
     order_approved: "Исполнение подтверждено",
     order_returned: "Возвращено на доработку",
     order_deadline_changed: "Срок перенесён: {from} → {to}",
+    order_archived: "Перенесено в архив",
+    order_unarchived: "Возвращено из архива",
   },
 
   // Всплывающие уведомления (shared/toast). {n}, {date}, {name} подставляются.
@@ -233,6 +354,8 @@ export const ru = {
     approved: "Исполнение подтверждено",
     returned: "Поручение возвращено на доработку",
     postponed: "Срок перенесён на {date}",
+    archived: "Поручение {number} перенесено в архив",
+    unarchived: "Поручение {number} возвращено из архива",
     loggedIn: "Вы вошли как {name}",
     loggedOut: "Вы вышли из системы",
   },
@@ -243,6 +366,9 @@ export const ru = {
     not_found: "Поручение не найдено.",
     invalid_transition: "Это действие сейчас недоступно: статус поручения уже изменился. На экране актуальные данные.",
     accept_first: "Сначала нажмите «Принято».",
+    archived: "Поручение в архиве. Сначала верните его из архива.",
+    archive_not_done: "В архив можно перенести только исполненное поручение.",
+    not_archived: "Поручение уже не в архиве. На экране актуальные данные.",
     title_required: "Укажите суть поручения.",
     title_too_long: "Суть поручения слишком длинная: не больше 300 знаков.",
     note_required: "Опишите, что сделано: текст-доказательство обязателен.",
@@ -259,6 +385,7 @@ export const ru = {
     given_by_invalid: "Выберите, кто дал поручение.",
     file_too_large: "Файл больше 10 МБ.",
     file_type_not_allowed: "Такой тип файла не принимается. Подойдут документы, таблицы, картинки и архивы.",
+    bad_filter: "Не удалось применить фильтр. Сбросьте его и попробуйте ещё раз.",
     file_content_mismatch: "Содержимое файла не совпадает с его расширением. Приложите настоящий документ, таблицу, картинку или архив.",
     bad_request: "Не удалось разобрать данные. Проверьте поля.",
     bad_content_type: "Не удалось отправить данные.",

@@ -1,0 +1,78 @@
+/* Журнал действий. Цвета и отступы только из theme.css. */
+
+.journal-body {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* пока грузится другая страница, прежняя чуть бледнеет, но остаётся на месте */
+.journal-updating .data-table-card {
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .journal-body .data-table-card {
+    transition: opacity 120ms ease-out;
+  }
+}
+
+.data-table .col-who {
+  min-width: var(--col-who-min);
+}
+
+.data-table .col-details {
+  min-width: var(--col-details-min);
+}
+
+.journal-number {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+/* действие с точкой цвета: взгляд сразу различает «возвращено», «подтверждено», «просрочка срока» */
+.journal-action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+  --tone: var(--status-progress);
+}
+
+.journal-action::before {
+  content: "";
+  flex: none;
+  width: var(--dot-size);
+  height: var(--dot-size);
+  border-radius: 50%;
+  background: var(--tone);
+}
+
+.journal-action-order_submitted,
+.journal-action-order_deadline_changed {
+  --tone: var(--status-review);
+}
+
+.journal-action-order_approved {
+  --tone: var(--status-done);
+}
+
+.journal-action-order_returned {
+  --tone: var(--status-overdue);
+}
+
+.journal-action-order_archived,
+.journal-action-order_unarchived {
+  --tone: var(--status-new);
+}
+
+/* подробности не длиннее двух строк: строка таблицы не растёт, полный текст — в подсказке */
+.data-table .col-details .cell-stack > small {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

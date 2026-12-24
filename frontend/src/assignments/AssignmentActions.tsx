@@ -3,17 +3,28 @@ import { t } from "../i18n";
 import { formatDate } from "../shared/format";
 import { useToast } from "../shared/toast/useToast";
 import { Modal, ModalForm } from "../shared/ui/Modal";
-import { acceptAssignment, approveAssignment, postponeAssignment, returnAssignment, setProgress, submitAssignment } from "./api";
+import {
+  acceptAssignment,
+  approveAssignment,
+  archiveAssignment,
+  postponeAssignment,
+  returnAssignment,
+  setProgress,
+  submitAssignment,
+  unarchiveAssignment,
+} from "./api";
 import type { AssignmentDetail, Command } from "./types";
 
-type Dialog = Exclude<Command, "accept">;
+type Dialog = "progress" | "submit" | "approve" | "return" | "postpone";
+// действия без окна: «Принято» и архив (обратимы, причина не нужна)
+type Direct = "accept" | "archive" | "unarchive";
 
 // Кнопки в шапке карточки. Показываются по списку allowed от сервера; это удобство:
 // сервер всё равно проверит роль и статус заново и откажет понятным кодом.
-// «Принято» — сразу, без окна; остальные действия — через окно.
+// «Принято», «В архив» и «Вернуть из архива» — сразу, без окна; остальные действия — через окно.
 export function AssignmentActions({ detail, onChanged }: { detail: AssignmentDetail; onChanged: () => void }) {
   const [dialog, setDialog] = useState<Dialog | null>(null);
-  const [accepting, setAccepting] = useState(false);
+  const [busy, setBusy] = useState<Direct | null>(null);
   const toast = useToast();
   const allowed = (c: Command) => detail.allowed.includes(c);
   const close = () => setDialog(null);
@@ -23,18 +34,30 @@ export function AssignmentActions({ detail, onChanged }: { detail: AssignmentDet
   };
   const id = detail.id;
 
-  async function accept() {
-    setAccepting(true);
+  async function run(kind: Direct, send: (id: number) => Promise<void>, success: string) {
+    setBusy(kind);
     try {
-      await acceptAssignment(id);
-      toast.success(t("toast.accepted"));
+      await send(id);
+      toast.success(success);
     } catch {
       // текст ошибки тостом показывает слой запросов
     } finally {
-      setAccepting(false);
+      setBusy(null);
       onChanged(); // и после отказа: статус мог измениться у кого-то другого
     }
   }
+
+  const direct = (kind: Direct, label: string, send: (id: number) => Promise<void>, success: string, primary = false) =>
+    allowed(kind) && (
+      <button
+        type="button"
+        className={primary ? "button button-primary" : "button"}
+        disabled={busy !== null}
+        onClick={() => void run(kind, send, success)}
+      >
+        {busy === kind ? t("action.sending") : label}
+      </button>
+    );
 
   const opener = (d: Dialog, label: string, primary = false) =>
     allowed(d) && (
@@ -52,16 +75,14 @@ export function AssignmentActions({ detail, onChanged }: { detail: AssignmentDet
 
   return (
     <>
-      {allowed("accept") && (
-        <button type="button" className="button button-primary" disabled={accepting} onClick={accept}>
-          {accepting ? t("action.sending") : t("action.accept")}
-        </button>
-      )}
+      {direct("accept", t("action.accept"), acceptAssignment, t("toast.accepted"), true)}
       {opener("progress", t("action.updateProgress"))}
       {opener("submit", t("action.submitForReview"), true)}
       {opener("approve", t("action.approve"), true)}
       {opener("return", t("action.returnForRework"))}
       {opener("postpone", t("action.postpone"))}
+      {direct("archive", t("action.archive"), archiveAssignment, t("toast.archived", { number: detail.number }))}
+      {direct("unarchive", t("action.unarchive"), unarchiveAssignment, t("toast.unarchived", { number: detail.number }), true)}
 
       <Modal open={dialog === "progress"} title={t("action.updateProgress")} onClose={close}>
         <ProgressForm id={id} current={detail.progress} {...formProps} />
@@ -162,7 +183,7 @@ function ReturnForm({ id, ...rest }: FormProps) {
   );
 }
 
-function PostponeForm({ id, current, ...rest }: FormProps & { current: string }) {
+export function PostponeForm({ id, current, ...rest }: FormProps & { current: string }) {
   const [due, setDue] = useState(current);
   const [reason, setReason] = useState("");
   return (

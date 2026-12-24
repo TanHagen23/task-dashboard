@@ -25,7 +25,9 @@ func New(h handler.Handlers, auth middleware.Authenticator) http.Handler {
 	mux.Handle("GET /api/auth/me", middleware.RequireAuth(auth, http.HandlerFunc(h.Auth.Me)))
 
 	// по ролям
-	mux.Handle("GET /api/assignments", middleware.RequireRole(auth, http.HandlerFunc(h.Assignments.All),
+	mux.Handle("GET /api/assignments", middleware.RequireRole(auth, h.Assignments.All(),
+		domain.RoleChief, domain.RoleAssistant))
+	mux.Handle("GET /api/assignments/archive", middleware.RequireRole(auth, h.Assignments.Archived(),
 		domain.RoleChief, domain.RoleAssistant))
 	// карточка и действия над поручением; роль проверяет middleware, «своё ли поручение» — сервис
 	any3 := []domain.Role{domain.RoleChief, domain.RoleAssistant, domain.RoleExecutor}
@@ -40,11 +42,20 @@ func New(h handler.Handlers, auth middleware.Authenticator) http.Handler {
 	mux.Handle("POST /api/assignments/{id}/submit", middleware.RequireRole(auth, http.HandlerFunc(assignment.Submit), domain.RoleExecutor))
 	mux.Handle("POST /api/assignments/{id}/approve", middleware.RequireRole(auth, assignment.Approve(), domain.RoleChief))
 	mux.Handle("POST /api/assignments/{id}/return", middleware.RequireRole(auth, http.HandlerFunc(assignment.Return), domain.RoleChief))
+	mux.Handle("POST /api/assignments/{id}/archive", middleware.RequireRole(auth, assignment.Archive(), domain.RoleAssistant))
+	mux.Handle("POST /api/assignments/{id}/unarchive", middleware.RequireRole(auth, assignment.Unarchive(), domain.RoleAssistant))
 
 	mux.Handle("GET /api/dashboard", middleware.RequireRole(auth, http.HandlerFunc(h.Dashboard.Get),
 		domain.RoleChief))
-	mux.Handle("GET /api/my/assignments", middleware.RequireRole(auth, http.HandlerFunc(h.Assignments.Mine),
+	mux.Handle("GET /api/my/assignments", middleware.RequireRole(auth, h.Assignments.Mine(),
 		domain.RoleExecutor))
+
+	// «Журнал действий» и «Отделы» — только чтение, исполнителю 403; колокольчик — любой роли, по её правилам
+	mux.Handle("GET /api/activity", middleware.RequireRole(auth, http.HandlerFunc(h.Journal.Get),
+		domain.RoleChief, domain.RoleAssistant))
+	mux.Handle("GET /api/departments", middleware.RequireRole(auth, http.HandlerFunc(h.Departments.List),
+		domain.RoleChief, domain.RoleAssistant))
+	mux.Handle("GET /api/notifications", middleware.RequireRole(auth, http.HandlerFunc(h.Notifications.Get), any3...))
 
 	// все изменяющие запросы, включая вход и выход, — только со страницы приложения (CSRF)
 	return middleware.SameOrigin(mux)

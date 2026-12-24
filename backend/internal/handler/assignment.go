@@ -11,8 +11,9 @@ import (
 )
 
 type assignmentService interface {
-	All(ctx context.Context) ([]models.AssignmentView, error)
-	Mine(ctx context.Context, userID int) ([]models.AssignmentView, error)
+	All(ctx context.Context, actor models.User) ([]models.AssignmentListItem, error)
+	Mine(ctx context.Context, actor models.User) ([]models.AssignmentListItem, error)
+	Archived(ctx context.Context, actor models.User) ([]models.AssignmentListItem, error)
 	Detail(ctx context.Context, actor models.User, id int) (models.AssignmentDetail, error)
 	Options(ctx context.Context, actor models.User) (models.AssignmentOptions, error)
 	Create(ctx context.Context, actor models.User, in service.CreateInput) (int, error)
@@ -22,6 +23,8 @@ type assignmentService interface {
 	Approve(ctx context.Context, actor models.User, id int) error
 	Return(ctx context.Context, actor models.User, id int, reason string) error
 	Postpone(ctx context.Context, actor models.User, id int, dueOn, reason string) error
+	Archive(ctx context.Context, actor models.User, id int) error
+	Unarchive(ctx context.Context, actor models.User, id int) error
 	OpenFile(ctx context.Context, actor models.User, id, submissionID int) (service.File, error)
 }
 
@@ -34,29 +37,27 @@ func NewAssignmentHandler(svc assignmentService) *AssignmentHandler {
 }
 
 type assignmentList struct {
-	Items []models.AssignmentView `json:"items"`
+	Items []models.AssignmentListItem `json:"items"`
 }
 
-func (h *AssignmentHandler) All(w http.ResponseWriter, r *http.Request) {
-	items, err := h.svc.All(r.Context())
-	if err != nil {
-		respond.Internal(w, r, err)
-		return
+// list отдаёт список для пользователя из сессии, а не из запроса: чужой список запросить нельзя.
+func (h *AssignmentHandler) list(load func(ctx context.Context, actor models.User) ([]models.AssignmentListItem, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		user, ok := middleware.UserFrom(r.Context())
+		if !ok {
+			respond.Error(w, http.StatusUnauthorized, "unauthenticated")
+			return
+		}
+		items, err := load(r.Context(), user)
+		if err != nil {
+			fail(w, r, err)
+			return
+		}
+		respond.JSON(w, http.StatusOK, assignmentList{items})
 	}
-	respond.JSON(w, http.StatusOK, assignmentList{items})
 }
 
-// Mine берёт исполнителя из сессии, а не из запроса: чужой список запросить нельзя.
-func (h *AssignmentHandler) Mine(w http.ResponseWriter, r *http.Request) {
-	user, ok := middleware.UserFrom(r.Context())
-	if !ok {
-		respond.Error(w, http.StatusUnauthorized, "unauthenticated")
-		return
-	}
-	items, err := h.svc.Mine(r.Context(), user.ID)
-	if err != nil {
-		respond.Internal(w, r, err)
-		return
-	}
-	respond.JSON(w, http.StatusOK, assignmentList{items})
-}
+// All — все, кроме архивных; Mine — свои, кроме архивных; Archived — архив.
+func (h *AssignmentHandler) All() http.HandlerFunc      { return h.list(h.svc.All) }
+func (h *AssignmentHandler) Mine() http.HandlerFunc     { return h.list(h.svc.Mine) }
+func (h *AssignmentHandler) Archived() http.HandlerFunc { return h.list(h.svc.Archived) }

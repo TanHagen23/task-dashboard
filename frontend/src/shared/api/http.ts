@@ -21,6 +21,9 @@ export function setUnauthenticatedHandler(handler: () => void): void {
   onUnauthenticated = handler;
 }
 
+/** После успешного изменяющего запроса (POST) на window приходит это событие: колокольчик обновляется сразу. */
+export const MUTATION_EVENT = "td:mutated";
+
 // Уведомления о запросах для тостов (shared/toast): связь пропала, связь есть, сервер отказал.
 export type ApiNotice = { type: "offline" } | { type: "online" } | { type: "error"; error: ApiError };
 
@@ -70,5 +73,7 @@ export async function api<T>(path: string, { method = "GET", body, signal, quiet
     throw error;
   }
   notify({ type: "online" });
+  // вход и выход данных поручений не меняют; после выхода колокольчик получил бы 401
+  if (method !== "GET" && !path.startsWith("/api/auth/")) window.dispatchEvent(new Event(MUTATION_EVENT));
   return (res.status === 204 ? undefined : await res.json()) as T;
 }

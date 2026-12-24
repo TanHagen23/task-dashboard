@@ -17,8 +17,9 @@ import (
 )
 
 type assignmentRepo interface {
-	All(ctx context.Context) ([]models.Assignment, error)
+	All(ctx context.Context) ([]models.Assignment, error) // без архивных
 	ByAssignee(ctx context.Context, userID int) ([]models.Assignment, error)
+	Archived(ctx context.Context) ([]models.Assignment, error)
 	ByID(ctx context.Context, id int) (models.Assignment, error)
 	Submissions(ctx context.Context, id int) ([]models.Submission, error)
 	Submission(ctx context.Context, id, submissionID int) (models.Submission, error)
@@ -57,26 +58,51 @@ const (
 
 // --- чтение ---
 
-// All — все поручения (начальник Службы и помощник).
-func (s *AssignmentService) All(ctx context.Context) ([]models.AssignmentView, error) {
+// All — все поручения, кроме архивных (начальник Службы и помощник).
+func (s *AssignmentService) All(ctx context.Context, actor models.User) ([]models.AssignmentListItem, error) {
+	if actor.Role == domain.RoleExecutor {
+		return nil, models.ErrForbidden
+	}
 	list, err := s.repo.All(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return s.views(list), nil
+	return s.items(actor, list), nil
 }
 
-// Mine — только поручения этого исполнителя.
-func (s *AssignmentService) Mine(ctx context.Context, userID int) ([]models.AssignmentView, error) {
-	list, err := s.repo.ByAssignee(ctx, userID)
+// Mine — только поручения этого исполнителя, кроме архивных.
+func (s *AssignmentService) Mine(ctx context.Context, actor models.User) ([]models.AssignmentListItem, error) {
+	list, err := s.repo.ByAssignee(ctx, actor.ID)
 	if err != nil {
 		return nil, err
 	}
-	return s.views(list), nil
+	return s.items(actor, list), nil
 }
 
-func (s *AssignmentService) views(list []models.Assignment) []models.AssignmentView {
-	return assignmentViews(list, clock.Today(s.clock))
+// Archived — архив (начальник Службы и помощник).
+func (s *AssignmentService) Archived(ctx context.Context, actor models.User) ([]models.AssignmentListItem, error) {
+	if actor.Role == domain.RoleExecutor {
+		return nil, models.ErrForbidden
+	}
+	list, err := s.repo.Archived(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return s.items(actor, list), nil
+}
+
+// items — строки списка с действиями, доступными этому пользователю.
+func (s *AssignmentService) items(actor models.User, list []models.Assignment) []models.AssignmentListItem {
+	today := clock.Today(s.clock)
+	out := make([]models.AssignmentListItem, 0, len(list)) // в JSON пустой список это [], а не null
+	for _, a := range list {
+		out = append(out, models.AssignmentListItem{AssignmentView: viewOf(a, today), Allowed: allowed(actor, a)})
+	}
+	return out
+}
+
+func allowed(actor models.User, a models.Assignment) []domain.Command {
+	return domain.Available(actor.Role, a.AssigneeID == actor.ID, a.Status, a.ArchivedAt != nil)
 }
 
 func assignmentViews(list []models.Assignment, today time.Time) []models.AssignmentView {
@@ -88,7 +114,12 @@ func assignmentViews(list []models.Assignment, today time.Time) []models.Assignm
 }
 
 func viewOf(a models.Assignment, today time.Time) models.AssignmentView {
+	var deadline *domain.Deadline
+	if d, ok := domain.DeadlineOf(a.Status, a.DueOn, today); ok {
+		deadline = &d
+	}
 	return models.AssignmentView{
+		Deadline:        deadline,
 		ID:              a.ID,
 		Number:          a.Number,
 		Title:           a.Title,
@@ -103,6 +134,7 @@ func viewOf(a models.Assignment, today time.Time) models.AssignmentView {
 		Progress:        a.Progress,
 		DeadlineChanges: a.DeadlineChanges,
 		Evidence:        a.Evidence,
+		ArchivedAt:      stamp(a.ArchivedAt),
 	}
 }
 
@@ -135,9 +167,10 @@ func (s *AssignmentService) Detail(ctx context.Context, actor models.User, id in
 		AcceptedAt:     stamp(a.AcceptedAt),
 		SubmittedAt:    stamp(a.SubmittedAt),
 		CompletedAt:    stamp(a.CompletedAt),
+		ArchivedBy:     a.ArchivedBy,
 		Submissions:    make([]models.SubmissionView, 0, len(subs)),
 		History:        make([]models.EventView, 0, len(history)),
-		Allowed:        domain.Available(actor.Role, a.AssigneeID == actor.ID, a.Status),
+		Allowed:        allowed(actor, a),
 	}
 	for _, sub := range subs {
 		d.Submissions = append(d.Submissions, models.SubmissionView{
@@ -400,7 +433,27 @@ func (s *AssignmentService) Postpone(ctx context.Context, actor models.User, id 
 	})
 }
 
-// command — общая часть всех действий над поручением: роль, «своё ли поручение», допустимость в статусе.
+// Archive — «В архив»: только исполненное. Поручение не удаляется и номер за ним остаётся.
+func (s *AssignmentService) Archive(ctx context.Context, actor models.User, id int) error {
+	return s.command(ctx, actor, domain.CommandArchive, id, func(cur models.Assignment, now time.Time) (models.Change, error) {
+		return models.Change{
+			ArchivedAt: &now, ArchivedBy: &actor.ID, At: now,
+			Events: []models.NewEvent{{Action: domain.ActionAssignmentArchived, ActorID: actor.ID, At: now}},
+		}, nil
+	})
+}
+
+// Unarchive — «Вернуть из архива»: поручение снова в списках и на дашборде.
+func (s *AssignmentService) Unarchive(ctx context.Context, actor models.User, id int) error {
+	return s.command(ctx, actor, domain.CommandUnarchive, id, func(cur models.Assignment, now time.Time) (models.Change, error) {
+		return models.Change{
+			Unarchive: true, At: now,
+			Events: []models.NewEvent{{Action: domain.ActionAssignmentUnarchived, ActorID: actor.ID, At: now}},
+		}, nil
+	})
+}
+
+// command — общая часть всех действий над поручением: роль, «своё ли поручение», архив, допустимость в статусе.
 // Всё это проверяется внутри транзакции, под блокировкой строки.
 func (s *AssignmentService) command(ctx context.Context, actor models.User, cmd domain.Command, id int,
 	build func(cur models.Assignment, now time.Time) (models.Change, error)) error {
@@ -412,9 +465,18 @@ func (s *AssignmentService) command(ctx context.Context, actor models.User, cmd 
 		if !visible(actor, cur) {
 			return models.Change{}, models.ErrNotFound
 		}
+		if archived := cur.ArchivedAt != nil; !domain.ArchiveAllows(cmd, archived) {
+			if archived {
+				return models.Change{}, models.ErrArchived
+			}
+			return models.Change{}, models.ErrNotArchived
+		}
 		if !domain.StatusAllows(cmd, cur.Status) {
-			if cmd == domain.CommandProgress && cur.Status == domain.StatusNew {
+			switch {
+			case cmd == domain.CommandProgress && cur.Status == domain.StatusNew:
 				return models.Change{}, models.ErrAcceptFirst
+			case cmd == domain.CommandArchive:
+				return models.Change{}, models.ErrArchiveNotDone
 			}
 			return models.Change{}, models.ErrInvalidTransition
 		}

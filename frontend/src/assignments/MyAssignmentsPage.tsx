@@ -4,19 +4,24 @@ import { useUser } from "../auth/AuthContext";
 import { t } from "../i18n";
 import { errorText } from "../shared/api/errorText";
 import { useApi } from "../shared/api/useApi";
-import { formatDate } from "../shared/format";
 import { useToast } from "../shared/toast/useToast";
+import { DataTable } from "../shared/ui/DataTable";
+import { ListToolbar } from "../shared/ui/ListToolbar";
 import { Loaded } from "../shared/ui/Loaded";
 import { Page } from "../shared/layout/Page";
 import { acceptAssignment } from "./api";
-import { AssignmentTable } from "./AssignmentTable";
-import type { Assignment } from "./types";
+import { assignmentColumns, matches, RowActions, useListParams } from "./AssignmentList";
+import { DueDate } from "./DueDate";
+import type { Assignment, AssignmentListItem } from "./types";
 
 const detailPath = (id: number) => `/my/${id}`;
+const TABS = ["all", "review"] as const;
 
+// Список исполнителя: только свои поручения, без архивных. Отдел один, поэтому без колонки и фильтра отдела.
 export function MyAssignmentsPage() {
   const { department } = useUser();
-  const list = useApi<{ items: Assignment[] }>("/api/my/assignments");
+  const list = useApi<{ items: AssignmentListItem[] }>("/api/my/assignments");
+  const view = useListParams(TABS);
 
   return (
     <Page
@@ -24,34 +29,58 @@ export function MyAssignmentsPage() {
       subtitle={department ? `${t("myAssignments.responsible")}: ${department}` : undefined}
     >
       <Loaded query={list}>
-        {({ items }) => (
-          <>
-            {items
-              .filter((a) => a.status === "new")
-              .map((a) => (
-                <NewAssignmentBanner key={a.id} assignment={a} onAccepted={list.reload} />
-              ))}
-            {items.length === 0 ? (
-              <p className="card muted">{t("assignment.empty")}</p>
-            ) : (
-              <AssignmentTable
-                items={items}
-                showAssignee={false}
-                detailPath={detailPath}
-                highlightNew
-                extraColumn={{
-                  header: "",
-                  render: (a) => (
-                    <Link className="button" to={detailPath(a.id)}>
-                      {a.status === "new" || a.status === "in_progress" ? t("action.updateStatus") : t("action.open")}
-                    </Link>
-                  ),
-                }}
+        {({ items }) => {
+          const all = items.filter((a) => matches(a, view.query, ""));
+          const review = all.filter((a) => a.status === "in_review");
+          const rows = view.tab === "review" ? review : all;
+          const empty = view.query ? (
+            <span className="table-empty">
+              {t("list.notFound")}
+              <button type="button" className="button" onClick={view.reset}>
+                {t("list.reset")}
+              </button>
+            </span>
+          ) : view.tab === "review" ? (
+            t("assignmentsPage.reviewEmpty")
+          ) : (
+            t("assignment.empty")
+          );
+          return (
+            <>
+              {items
+                .filter((a) => a.status === "new")
+                .map((a) => (
+                  <NewAssignmentBanner key={a.id} assignment={a} onAccepted={list.reload} />
+                ))}
+              <ListToolbar
+                tabsLabel={t("assignmentsPage.tabsLabel")}
+                tabs={[
+                  { id: "all", label: t("assignmentsPage.tabAll"), count: all.length },
+                  { id: "review", label: t("assignmentsPage.tabReview"), count: review.length },
+                ]}
+                tab={view.tab}
+                onTab={view.setTab}
+                search={view.query}
+                onSearch={view.setQuery}
               />
-            )}
-            <p className="muted">{t("myAssignments.footnote")}</p>
-          </>
-        )}
+              <DataTable
+                label={t("myAssignments.title")}
+                rows={rows}
+                rowKey={(a) => a.id}
+                rowHref={(a) => detailPath(a.id)}
+                rowClassName={(a) => (a.status === "new" ? "row-new" : undefined)}
+                empty={empty}
+                columns={assignmentColumns({
+                  detailPath,
+                  department: false,
+                  evidence: false,
+                  actions: (a) => <RowActions a={a} detailPath={detailPath} onChanged={list.reload} />,
+                })}
+              />
+              <p className="muted">{t("myAssignments.footnote")}</p>
+            </>
+          );
+        }}
       </Loaded>
     </Page>
   );
@@ -86,8 +115,9 @@ function NewAssignmentBanner({ assignment: a, onAccepted }: { assignment: Assign
           <Link to={detailPath(a.id)}>{a.title}</Link>
           <span className="muted">
             {" "}
-            · {t("myAssignments.dueShort")} {formatDate(a.dueOn)}
+            · {t("myAssignments.dueShort")}{" "}
           </span>
+          <DueDate a={a} layout="inline" />
         </p>
         {error && (
           <p className="alert" role="alert">

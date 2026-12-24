@@ -4,12 +4,15 @@ import { homePath } from "../auth/roles";
 import { t } from "../i18n";
 import { useApi } from "../shared/api/useApi";
 import { formatDate, formatDateTime } from "../shared/format";
+import { Accordion } from "../shared/ui/Accordion";
 import { Count } from "../shared/ui/Count";
+import { Icon } from "../shared/ui/Icon";
 import { Loaded } from "../shared/ui/Loaded";
 import { Page } from "../shared/layout/Page";
 import { AssignmentActions } from "./AssignmentActions";
 import { fileUrl } from "./api";
 import { deadlineNote } from "./AssignmentTable";
+import { DueDate } from "./DueDate";
 import { StatusBadge } from "./StatusBadge";
 import type { AssignmentDetail, HistoryEvent, Submission } from "./types";
 import "./assignments.css";
@@ -21,11 +24,13 @@ export function AssignmentDetailPage() {
   const detail = useApi<AssignmentDetail>(`/api/assignments/${Number(id)}`);
   // заголовок появляется вместе с данными; ссылка «назад» есть и при загрузке, и при ошибке
   const loaded = detail.status === "ready" ? detail.data : null;
+  // из архивной карточки «назад» ведёт во вкладку «Архив» (её видят начальник и помощник)
+  const back = loaded?.archivedAt && role !== "executor" ? "/assignments?tab=archive" : homePath(role);
 
   return (
     <Page
       width="medium"
-      back={{ to: homePath(role), label: t("detail.back") }}
+      back={{ to: back, label: t("detail.back") }}
       title={loaded?.title}
       subtitle={loaded?.number}
       actions={loaded && <AssignmentActions detail={loaded} onChanged={detail.reload} />}
@@ -35,31 +40,43 @@ export function AssignmentDetailPage() {
           // Две независимые колонки: слева «Поручение», справа доказательство и история.
           // Высота каждой карточки — по содержимому. На узком экране колонки встают друг под друга.
           // Действия — кнопками в шапке страницы (AssignmentActions), формы — в окнах.
-          <div className="detail-grid">
-            <div className="detail-column">
-              <section className="card">
-                <h2>{t("detail.info")}</h2>
-                <Fields d={d} />
-              </section>
-            </div>
-            <div className="detail-column">
-              {d.submissions.length === 0 ? (
-                <section className="card card-placeholder">
-                  <h2>{t("detail.evidence")}</h2>
-                  <p className="muted">{t("detail.evidenceEmpty")}</p>
-                </section>
-              ) : (
+          <>
+            {d.archivedAt && (
+              <p className="archived-note" role="note">
+                <Icon name="archive" />
+                <span>
+                  <strong>{t("detail.archived")}</strong>{" "}
+                  {t("detail.archivedSince", { date: formatDateTime(d.archivedAt), name: d.archivedBy ?? "" })}.{" "}
+                  <span className="muted">{t("detail.archivedNote")}</span>
+                </span>
+              </p>
+            )}
+            <div className="detail-grid">
+              <div className="detail-column">
                 <section className="card">
-                  <h2>{t("detail.evidence")}</h2>
-                  <Evidence assignmentId={d.id} submissions={d.submissions} />
+                  <h2>{t("detail.info")}</h2>
+                  <Fields d={d} />
                 </section>
-              )}
-              <section className="card">
-                <h2>{t("detail.history")}</h2>
-                <History events={d.history} />
-              </section>
+              </div>
+              <div className="detail-column">
+                {d.submissions.length === 0 ? (
+                  <section className="card card-placeholder">
+                    <h2>{t("detail.evidence")}</h2>
+                    <p className="muted">{t("detail.evidenceEmpty")}</p>
+                  </section>
+                ) : (
+                  <section className="card">
+                    <h2>{t("detail.evidence")}</h2>
+                    <Evidence assignmentId={d.id} submissions={d.submissions} />
+                  </section>
+                )}
+                {/* свёрнута по умолчанию: длинная история не растягивает колонку */}
+                <Accordion icon="history" title={t("detail.history")} count={d.history.length}>
+                  <History events={d.history} />
+                </Accordion>
+              </div>
             </div>
-          </div>
+          </>
         )}
       </Loaded>
     </Page>
@@ -84,9 +101,8 @@ function Fields({ d }: { d: AssignmentDetail }) {
       <dt>{t("assignment.givenOn")}</dt>
       <dd>{formatDate(d.givenOn)}</dd>
       <dt>{t("assignment.due")}</dt>
-      <dd className={d.overdue ? "overdue-date" : undefined}>
-        {formatDate(d.dueOn)}
-        {note && <small className="deadline-note"> · {note}</small>}
+      <dd>
+        <DueDate a={d} layout="inline" note={note} />
       </dd>
       <dt>{t("assignment.status")}</dt>
       <dd>
@@ -171,6 +187,10 @@ function eventText(e: HistoryEvent): { text: string; reason?: string; file?: str
       return { text: text("event.order_approved") };
     case "order_returned":
       return { text: text("event.order_returned"), reason: String(d.reason ?? "") };
+    case "order_archived":
+      return { text: text("event.order_archived") };
+    case "order_unarchived":
+      return { text: text("event.order_unarchived") };
     case "order_deadline_changed":
       return {
         text: text("event.order_deadline_changed", { from: formatDate(String(d.from)), to: formatDate(String(d.to)) }),

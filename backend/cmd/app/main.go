@@ -102,6 +102,10 @@ func run(cmd string) error {
 			}),
 			Assignments: handler.NewAssignmentHandler(assignmentSvc),
 			Dashboard:   handler.NewDashboardHandler(dashboardSvc),
+			Journal:     handler.NewJournalHandler(service.NewJournalService(assignmentRepo, clock.System{})),
+			Departments: handler.NewDepartmentHandler(service.NewDepartmentService(assignmentRepo, clock.System{})),
+			Notifications: handler.NewNotificationHandler(
+				service.NewNotificationService(assignmentRepo, clock.System{})),
 		}
 		if cfg.DevMode {
 			log.Print("APP_ENV=dev: включён быстрый вход по ролям без пароля")

@@ -1,12 +1,13 @@
 import type { MessageKey } from "../i18n";
+import type { IconName } from "../shared/ui/Icon";
 
 export type Role = "chief" | "assistant" | "executor";
 
 export interface Section {
   path: string;
   label: MessageKey;
-  /** Значок пункта меню (shared/layout/NavIcon). */
-  icon: "dashboard" | "assignments" | "projects" | "my";
+  /** Значок пункта меню (shared/ui/Icon). */
+  icon: Extract<IconName, "dashboard" | "assignments" | "projects" | "departments" | "journal" | "my">;
   roles: readonly Role[];
 }
 
@@ -16,6 +17,8 @@ export const sections = {
   dashboard: { path: "/dashboard", label: "nav.dashboard", icon: "dashboard", roles: ["chief"] },
   assignments: { path: "/assignments", label: "nav.assignments", icon: "assignments", roles: ["chief", "assistant"] },
   projects: { path: "/projects", label: "nav.projects", icon: "projects", roles: ["chief", "assistant"] },
+  departments: { path: "/departments", label: "nav.departments", icon: "departments", roles: ["chief", "assistant"] },
+  journal: { path: "/journal", label: "nav.journal", icon: "journal", roles: ["chief", "assistant"] },
   myAssignments: { path: "/my", label: "nav.myAssignments", icon: "my", roles: ["executor"] },
 } as const satisfies Record<string, Section>;
 

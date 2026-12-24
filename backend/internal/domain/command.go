@@ -12,6 +12,9 @@ const (
 	CommandApprove  Command = "approve"  // «Подтвердить исполнение»
 	CommandReturn   Command = "return"   // «Вернуть на доработку»
 	CommandPostpone Command = "postpone" // «Перенести срок»
+	// Архив: исполненное поручение убирается из списков и с дашборда, но не удаляется.
+	CommandArchive   Command = "archive"   // «В архив»
+	CommandUnarchive Command = "unarchive" // «Вернуть из архива»
 )
 
 // MaxProgress — до подтверждения начальником процент не больше 99.
@@ -26,7 +29,7 @@ func RoleMay(c Command, r Role) bool {
 		return r == RoleExecutor
 	case CommandApprove, CommandReturn:
 		return r == RoleChief
-	case CommandCreate, CommandPostpone:
+	case CommandCreate, CommandPostpone, CommandArchive, CommandUnarchive:
 		return r == RoleAssistant
 	}
 	return false
@@ -47,8 +50,15 @@ func StatusAllows(c Command, s Status) bool {
 		return s == StatusInReview && CanTransition(s, StatusInProgress)
 	case CommandPostpone:
 		return s != StatusDone
+	case CommandArchive, CommandUnarchive:
+		return s == StatusDone
 	}
 	return false
+}
+
+// ArchiveAllows: в архиве доступен только возврат из архива, вне архива — всё, кроме него.
+func ArchiveAllows(c Command, archived bool) bool {
+	return (c == CommandUnarchive) == archived
 }
 
 // NextStatus — статус после команды, меняющей статус.
@@ -64,14 +74,17 @@ func NextStatus(c Command) (Status, bool) {
 	return "", false
 }
 
-var allCommands = []Command{CommandAccept, CommandProgress, CommandSubmit, CommandApprove, CommandReturn, CommandPostpone}
+var allCommands = []Command{
+	CommandAccept, CommandProgress, CommandSubmit, CommandApprove, CommandReturn, CommandPostpone,
+	CommandArchive, CommandUnarchive,
+}
 
 // Available — команды, которые эта роль может выполнить над поручением прямо сейчас.
-// isAssignee: поручение назначено именно этому исполнителю.
-func Available(role Role, isAssignee bool, s Status) []Command {
+// isAssignee: поручение назначено именно этому исполнителю; archived: поручение в архиве.
+func Available(role Role, isAssignee bool, s Status, archived bool) []Command {
 	out := []Command{} // в JSON пустой список, а не null
 	for _, c := range allCommands {
-		if !RoleMay(c, role) || !StatusAllows(c, s) {
+		if !RoleMay(c, role) || !StatusAllows(c, s) || !ArchiveAllows(c, archived) {
 			continue
 		}
 		if role == RoleExecutor && !isAssignee {

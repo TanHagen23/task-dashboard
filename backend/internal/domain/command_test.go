@@ -7,13 +7,15 @@ import (
 
 func TestRoleMay(t *testing.T) {
 	want := map[Command][]Role{
-		CommandCreate:   {RoleAssistant},
-		CommandAccept:   {RoleExecutor},
-		CommandProgress: {RoleExecutor},
-		CommandSubmit:   {RoleExecutor},
-		CommandApprove:  {RoleChief},
-		CommandReturn:   {RoleChief},
-		CommandPostpone: {RoleAssistant},
+		CommandCreate:    {RoleAssistant},
+		CommandAccept:    {RoleExecutor},
+		CommandProgress:  {RoleExecutor},
+		CommandSubmit:    {RoleExecutor},
+		CommandApprove:   {RoleChief},
+		CommandReturn:    {RoleChief},
+		CommandPostpone:  {RoleAssistant},
+		CommandArchive:   {RoleAssistant},
+		CommandUnarchive: {RoleAssistant},
 	}
 	for c, roles := range want {
 		for _, r := range []Role{RoleChief, RoleAssistant, RoleExecutor} {
@@ -39,6 +41,8 @@ func TestStatusAllows(t *testing.T) {
 		{CommandApprove, []Status{StatusInReview}},
 		{CommandReturn, []Status{StatusInReview}},
 		{CommandPostpone, []Status{StatusNew, StatusInProgress, StatusInReview}},
+		{CommandArchive, []Status{StatusDone}},
+		{CommandUnarchive, []Status{StatusDone}},
 	}
 	for _, r := range rows {
 		for _, s := range []Status{StatusNew, StatusInProgress, StatusInReview, StatusDone} {
@@ -65,7 +69,7 @@ func TestNextStatus(t *testing.T) {
 			}
 		}
 	}
-	for _, c := range []Command{CommandProgress, CommandPostpone, CommandCreate} {
+	for _, c := range []Command{CommandProgress, CommandPostpone, CommandCreate, CommandArchive, CommandUnarchive} {
 		if _, ok := NextStatus(c); ok {
 			t.Errorf("%s не меняет статус", c)
 		}
@@ -78,20 +82,24 @@ func TestAvailable(t *testing.T) {
 		role     Role
 		assignee bool
 		status   Status
+		archived bool
 		want     []Command
 	}{
-		{"исполнитель, новое", RoleExecutor, true, StatusNew, []Command{CommandAccept, CommandSubmit}},
-		{"исполнитель, в работе", RoleExecutor, true, StatusInProgress, []Command{CommandProgress, CommandSubmit}},
-		{"исполнитель, на проверке", RoleExecutor, true, StatusInReview, []Command{}},
-		{"исполнитель, исполнено", RoleExecutor, true, StatusDone, []Command{}},
-		{"чужое поручение", RoleExecutor, false, StatusNew, []Command{}},
-		{"начальник, на проверке", RoleChief, false, StatusInReview, []Command{CommandApprove, CommandReturn}},
-		{"начальник, в работе", RoleChief, false, StatusInProgress, []Command{}},
-		{"помощник, в работе", RoleAssistant, false, StatusInProgress, []Command{CommandPostpone}},
-		{"помощник, исполнено", RoleAssistant, false, StatusDone, []Command{}},
+		{"исполнитель, новое", RoleExecutor, true, StatusNew, false, []Command{CommandAccept, CommandSubmit}},
+		{"исполнитель, в работе", RoleExecutor, true, StatusInProgress, false, []Command{CommandProgress, CommandSubmit}},
+		{"исполнитель, на проверке", RoleExecutor, true, StatusInReview, false, []Command{}},
+		{"исполнитель, исполнено", RoleExecutor, true, StatusDone, false, []Command{}},
+		{"исполнитель, в архиве", RoleExecutor, true, StatusDone, true, []Command{}},
+		{"чужое поручение", RoleExecutor, false, StatusNew, false, []Command{}},
+		{"начальник, на проверке", RoleChief, false, StatusInReview, false, []Command{CommandApprove, CommandReturn}},
+		{"начальник, в работе", RoleChief, false, StatusInProgress, false, []Command{}},
+		{"начальник, в архиве", RoleChief, false, StatusDone, true, []Command{}},
+		{"помощник, в работе", RoleAssistant, false, StatusInProgress, false, []Command{CommandPostpone}},
+		{"помощник, исполнено", RoleAssistant, false, StatusDone, false, []Command{CommandArchive}},
+		{"помощник, в архиве", RoleAssistant, false, StatusDone, true, []Command{CommandUnarchive}},
 	}
 	for _, c := range cases {
-		got := Available(c.role, c.assignee, c.status)
+		got := Available(c.role, c.assignee, c.status, c.archived)
 		if !slices.Equal(got, c.want) {
 			t.Errorf("%s: %v, ожидалось %v", c.name, got, c.want)
 		}
@@ -102,6 +110,17 @@ func TestValidProgress(t *testing.T) {
 	for p, want := range map[int]bool{-1: false, 0: true, 50: true, 99: true, 100: false} {
 		if got := ValidProgress(p); got != want {
 			t.Errorf("ValidProgress(%d) = %v", p, got)
+		}
+	}
+}
+
+func TestArchiveAllows(t *testing.T) {
+	for _, c := range allCommands {
+		if ArchiveAllows(c, true) != (c == CommandUnarchive) {
+			t.Errorf("%s в архиве: %v", c, ArchiveAllows(c, true))
+		}
+		if ArchiveAllows(c, false) == (c == CommandUnarchive) {
+			t.Errorf("%s вне архива: %v", c, ArchiveAllows(c, false))
 		}
 	}
 }

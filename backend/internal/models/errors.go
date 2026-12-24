@@ -21,6 +21,9 @@ var (
 	ErrForbidden         = rule("forbidden")          // роль не та
 	ErrInvalidTransition = rule("invalid_transition") // действие недоступно в текущем статусе
 	ErrAcceptFirst       = rule("accept_first")       // прогресс до «Принято»
+	ErrArchived          = rule("archived")           // поручение в архиве: сначала вернуть
+	ErrArchiveNotDone    = rule("archive_not_done")   // в архив только исполненное
+	ErrNotArchived       = rule("not_archived")       // вернуть из архива то, что не в архиве
 
 	ErrTitleRequired     = rule("title_required")
 	ErrTitleTooLong      = rule("title_too_long")
@@ -39,6 +42,7 @@ var (
 	ErrFileTooLarge      = rule("file_too_large")
 	ErrFileType          = rule("file_type_not_allowed")
 	ErrFileContent       = rule("file_content_mismatch") // первые байты не совпадают с расширением
+	ErrBadFilter         = rule("bad_filter")            // неизвестное действие или исполнитель в фильтре журнала
 )
 
 // Is позволяет errors.Is(err, models.ErrInvalidTransition) сравнивать по коду.

@@ -15,6 +15,7 @@ type AssignmentDetail struct {
 	AcceptedAt  string           `json:"acceptedAt,omitempty"`  // RFC 3339, время Душанбе
 	SubmittedAt string           `json:"submittedAt,omitempty"` // последняя сдача
 	CompletedAt string           `json:"completedAt,omitempty"`
+	ArchivedBy  string           `json:"archivedBy,omitempty"`
 	Submissions []SubmissionView `json:"submissions"`
 	History     []EventView      `json:"history"`
 	Allowed     []domain.Command `json:"allowed"`
@@ -100,9 +101,13 @@ type Change struct {
 	AcceptedAt  *time.Time
 	SubmittedAt *time.Time
 	CompletedAt *time.Time
-	Submission  *NewSubmission
-	Events      []NewEvent
-	At          time.Time // updated_at
+	// Архив: ArchivedAt и ArchivedBy ставят отметку, Unarchive снимает её.
+	ArchivedAt *time.Time
+	ArchivedBy *int
+	Unarchive  bool
+	Submission *NewSubmission
+	Events     []NewEvent
+	At         time.Time // updated_at
 }
 
 type NewAssignment struct {

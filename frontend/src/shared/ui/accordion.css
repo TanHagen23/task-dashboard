@@ -1,0 +1,105 @@
+/* Сворачиваемый блок (shared/ui/Accordion). Цвета и отступы — только переменными из theme.css. */
+
+/* поля задают шапка и тело: так кликабельна вся шапка до краёв карточки */
+.card.accordion {
+  padding: 0;
+  display: block;
+}
+
+.accordion-heading {
+  margin: 0;
+  font: inherit;
+}
+
+.accordion-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--card-pad);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-card);
+  cursor: pointer;
+}
+
+/* рамка фокуса внутри карточки: не налезает на раскрытое содержимое */
+.accordion-toggle:focus-visible {
+  outline-offset: calc(-1 * var(--space-1));
+}
+
+.accordion-open .accordion-toggle {
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+}
+
+.accordion-toggle:hover {
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+
+.accordion-icon {
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+}
+
+.accordion-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.accordion-count {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.accordion-chevron {
+  display: grid;
+  place-items: center;
+  color: var(--text-muted);
+}
+
+.accordion-open .accordion-chevron {
+  transform: rotate(180deg);
+}
+
+/* плавная высота: строка сетки 0fr → 1fr, содержимое обрезается по ней */
+.accordion-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+}
+
+.accordion-open .accordion-panel {
+  grid-template-rows: 1fr;
+  visibility: visible;
+}
+
+.accordion-clip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.accordion-body {
+  padding: var(--space-1) var(--card-pad) var(--card-pad);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .accordion-chevron {
+    transition: transform 200ms ease;
+  }
+
+  .accordion-panel {
+    transition:
+      grid-template-rows 220ms ease,
+      visibility 0s 220ms;
+  }
+
+  .accordion-open .accordion-panel {
+    transition: grid-template-rows 220ms ease;
+  }
+}

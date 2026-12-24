@@ -26,7 +26,8 @@ func ruleStatus(code string) int {
 	switch code {
 	case models.ErrForbidden.Code:
 		return http.StatusForbidden
-	case models.ErrInvalidTransition.Code, models.ErrAcceptFirst.Code:
+	case models.ErrInvalidTransition.Code, models.ErrAcceptFirst.Code,
+		models.ErrArchived.Code, models.ErrArchiveNotDone.Code, models.ErrNotArchived.Code:
 		return http.StatusConflict
 	case models.ErrFileTooLarge.Code:
 		return http.StatusRequestEntityTooLarge

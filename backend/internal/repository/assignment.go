@@ -22,17 +22,20 @@ func NewAssignmentRepository(pool *pgxpool.Pool) *AssignmentRepository {
 
 // Поручения в БД лежат в таблице orders. Число переносов срока берётся из журнала,
 // а начало текста сдачи — только у тех, что на проверке (начальнику видно доказательство прямо в списке).
+// Архивные (archived_at задано) в списки и на дашборд не попадают: для них отдельный Archived.
 const selectAssignment = `SELECT o.id, o.number, o.title, g.full_name, c.full_name, o.assignee_id, a.full_name, COALESCE(d.name, ''),
 		o.given_on, o.due_on, o.status, o.progress, o.accepted_at, o.submitted_at, o.completed_at,
 		(SELECT count(*) FROM activity_log l
 			WHERE l.entity_type = 'order' AND l.entity_id = o.id AND l.action = 'order_deadline_changed'),
 		COALESCE(CASE WHEN o.status = 'in_review'
-			THEN (SELECT left(s.note, 400) FROM order_submissions s WHERE s.order_id = o.id ORDER BY s.id DESC LIMIT 1) END, '')
+			THEN (SELECT left(s.note, 400) FROM order_submissions s WHERE s.order_id = o.id ORDER BY s.id DESC LIMIT 1) END, ''),
+		o.archived_at, COALESCE(ab.full_name, '')
 	FROM orders o
 	JOIN users g ON g.id = o.given_by
 	JOIN users c ON c.id = o.created_by
 	JOIN users a ON a.id = o.assignee_id
-	LEFT JOIN departments d ON d.id = a.department_id `
+	LEFT JOIN departments d ON d.id = a.department_id
+	LEFT JOIN users ab ON ab.id = o.archived_by `
 
 // Сначала неисполненные по возрастанию срока: просроченные оказываются наверху.
 const orderAssignment = ` ORDER BY (o.status = 'done'), o.due_on, o.id`
@@ -41,16 +44,23 @@ func scanAssignment(row interface{ Scan(...any) error }) (models.Assignment, err
 	var a models.Assignment
 	err := row.Scan(&a.ID, &a.Number, &a.Title, &a.GivenBy, &a.CreatedBy, &a.AssigneeID, &a.Assignee, &a.Department,
 		&a.GivenOn, &a.DueOn, &a.Status, &a.Progress, &a.AcceptedAt, &a.SubmittedAt, &a.CompletedAt,
-		&a.DeadlineChanges, &a.Evidence)
+		&a.DeadlineChanges, &a.Evidence, &a.ArchivedAt, &a.ArchivedBy)
 	return a, err
 }
 
+// All — все поручения, кроме архивных (списки и дашборд).
 func (r *AssignmentRepository) All(ctx context.Context) ([]models.Assignment, error) {
-	return r.list(ctx, selectAssignment+orderAssignment)
+	return r.list(ctx, selectAssignment+`WHERE o.archived_at IS NULL`+orderAssignment)
 }
 
+// ByAssignee — поручения исполнителя, кроме архивных.
 func (r *AssignmentRepository) ByAssignee(ctx context.Context, userID int) ([]models.Assignment, error) {
-	return r.list(ctx, selectAssignment+`WHERE o.assignee_id = $1`+orderAssignment, userID)
+	return r.list(ctx, selectAssignment+`WHERE o.assignee_id = $1 AND o.archived_at IS NULL`+orderAssignment, userID)
+}
+
+// Archived — архив, недавно перенесённые сверху.
+func (r *AssignmentRepository) Archived(ctx context.Context) ([]models.Assignment, error) {
+	return r.list(ctx, selectAssignment+`WHERE o.archived_at IS NOT NULL ORDER BY o.archived_at DESC, o.id`)
 }
 
 func (r *AssignmentRepository) list(ctx context.Context, sql string, args ...any) ([]models.Assignment, error) {
@@ -165,9 +175,12 @@ func (r *AssignmentRepository) Apply(ctx context.Context, id int, decide func(mo
 	if _, err := tx.Exec(ctx, `UPDATE orders SET
 			status = COALESCE($2, status), progress = COALESCE($3, progress), due_on = COALESCE($4, due_on),
 			accepted_at = COALESCE($5, accepted_at), submitted_at = COALESCE($6, submitted_at),
-			completed_at = COALESCE($7, completed_at), updated_at = $8
+			completed_at = COALESCE($7, completed_at), updated_at = $8,
+			archived_at = CASE WHEN $9 THEN NULL ELSE COALESCE($10, archived_at) END,
+			archived_by = CASE WHEN $9 THEN NULL ELSE COALESCE($11, archived_by) END
 		WHERE id = $1`,
-		id, status, ch.Progress, ch.DueOn, ch.AcceptedAt, ch.SubmittedAt, ch.CompletedAt, ch.At); err != nil {
+		id, status, ch.Progress, ch.DueOn, ch.AcceptedAt, ch.SubmittedAt, ch.CompletedAt, ch.At,
+		ch.Unarchive, ch.ArchivedAt, ch.ArchivedBy); err != nil {
 		return fmt.Errorf("обновление поручения %d: %w", id, err)
 	}
 	if s := ch.Submission; s != nil {
@@ -188,7 +201,8 @@ func (r *AssignmentRepository) Apply(ctx context.Context, id int, decide func(mo
 }
 
 // Create заводит поручение и присваивает номер ПР-<год>-<порядковый>. Номера выдаются под
-// блокировкой транзакции, поэтому два помощника не получат один номер.
+// блокировкой транзакции, поэтому два помощника не получат один номер. Архивные считаются тоже:
+// поручения не удаляются, и номер не выдаётся повторно.
 func (r *AssignmentRepository) Create(ctx context.Context, year int, in models.NewAssignment) (int, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {

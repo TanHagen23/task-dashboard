@@ -92,7 +92,16 @@ const (
 	ActionAssignmentApproved        = "order_approved"
 	ActionAssignmentReturned        = "order_returned"
 	ActionAssignmentDeadlineChanged = "order_deadline_changed"
+	ActionAssignmentArchived        = "order_archived"
+	ActionAssignmentUnarchived      = "order_unarchived"
 )
+
+// JournalActions — действия, по которым можно отобрать «Журнал действий», в порядке жизни поручения.
+var JournalActions = []string{
+	ActionAssignmentCreated, ActionAssignmentAccepted, ActionAssignmentProgressChanged,
+	ActionAssignmentSubmitted, ActionAssignmentReturned, ActionAssignmentApproved,
+	ActionAssignmentDeadlineChanged, ActionAssignmentArchived, ActionAssignmentUnarchived,
+}
 
 // DashboardWeeks — сколько ближайших недель показывает дашборд.
 const DashboardWeeks = 4

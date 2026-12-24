@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { useUser } from "../../auth/AuthContext";
+import { Bell } from "../../notifications/Bell";
 import { sectionsFor } from "../../auth/roles";
 import { t } from "../../i18n";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
+import { Icon } from "../ui/Icon";
 import { Footer } from "./Footer";
-import { NavIcon } from "./NavIcon";
 import { UserMenu } from "./UserMenu";
 
 const FOCUSABLE = "a[href], button:not([disabled])";
@@ -32,7 +33,7 @@ export function AppLayout() {
             <small>{t("app.org")}</small>
           </div>
           <button type="button" className="icon-button sidebar-close" aria-label={t("nav.closeMenu")} onClick={closeMenu}>
-            <NavIcon name="close" />
+            <Icon name="close" />
           </button>
         </div>
         <SideNav onNavigate={closeMenu} />
@@ -59,7 +60,7 @@ function SideNav({ onNavigate }: { onNavigate: () => void }) {
     <nav className="nav" aria-label={t("nav.label")}>
       {sectionsFor(user.role).map((s) => (
         <NavLink key={s.path} to={s.path} onClick={onNavigate}>
-          <NavIcon name={s.icon} />
+          <Icon name={s.icon} />
           <span>{t(s.label)}</span>
         </NavLink>
       ))}
@@ -87,12 +88,11 @@ function Topbar({
         aria-expanded={menuOpen}
         onClick={onMenu}
       >
-        <NavIcon name="menu" />
+        <Icon name="menu" />
       </button>
       {/* пометка про данные живёт в шапке, а не рядом с заголовком страницы */}
       <span className="sample-badge">{t("app.sampleBadge")}</span>
-      {/* место под колокольчик уведомлений */}
-      <div className="topbar-slot" />
+      <Bell />
       <UserMenu />
     </header>
   );

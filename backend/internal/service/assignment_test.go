@@ -73,7 +73,7 @@ func TestAssignmentViews(t *testing.T) {
 	e.put(1, domain.StatusInProgress, 10, day(16))
 	e.put(2, domain.StatusInReview, 10, day(16))
 
-	got, err := e.svc.All(ctx)
+	got, err := e.svc.All(ctx, chief)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestAssignmentViews(t *testing.T) {
 	if !got[1].Overdue || got[1].Bucket != domain.BucketInReview {
 		t.Errorf("на проверке с прошедшим сроком: %+v", got[1])
 	}
-	empty, err := e.svc.Mine(ctx, 7)
+	empty, err := e.svc.Mine(ctx, models.User{ID: 7, Role: domain.RoleExecutor})
 	if err != nil || empty == nil || len(empty) != 0 {
 		t.Errorf("пустой список должен быть [] (не nil): %#v, %v", empty, err)
 	}
@@ -437,7 +437,7 @@ func TestPostpone(t *testing.T) {
 	if a, _ := e.repo.ByID(ctx, 1); a.DeadlineChanges != 2 {
 		t.Errorf("переносов: %d", a.DeadlineChanges)
 	}
-	if v, _ := e.svc.All(ctx); v[0].DeadlineChanges != 2 {
+	if v, _ := e.svc.All(ctx, assistant); v[0].DeadlineChanges != 2 {
 		t.Errorf("в списке: %+v", v[0])
 	}
 }

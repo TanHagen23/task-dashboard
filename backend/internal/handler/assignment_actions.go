@@ -87,7 +87,7 @@ func (h *AssignmentHandler) Create(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusCreated, map[string]int{"id": id})
 }
 
-// act оборачивает действия без тела запроса: принять и подтвердить.
+// act оборачивает действия без тела запроса: принять, подтвердить, в архив и из архива.
 func (h *AssignmentHandler) act(run func(r *http.Request, user models.User, id int) error) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		user, ok := actor(w, r)
@@ -112,6 +112,14 @@ func (h *AssignmentHandler) Accept() http.HandlerFunc {
 
 func (h *AssignmentHandler) Approve() http.HandlerFunc {
 	return h.act(func(r *http.Request, u models.User, id int) error { return h.svc.Approve(r.Context(), u, id) })
+}
+
+func (h *AssignmentHandler) Archive() http.HandlerFunc {
+	return h.act(func(r *http.Request, u models.User, id int) error { return h.svc.Archive(r.Context(), u, id) })
+}
+
+func (h *AssignmentHandler) Unarchive() http.HandlerFunc {
+	return h.act(func(r *http.Request, u models.User, id int) error { return h.svc.Unarchive(r.Context(), u, id) })
 }
 
 func (h *AssignmentHandler) Progress(w http.ResponseWriter, r *http.Request) {

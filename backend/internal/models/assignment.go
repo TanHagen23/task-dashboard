@@ -25,6 +25,8 @@ type Assignment struct {
 	CompletedAt     *time.Time
 	DeadlineChanges int    // сколько раз переносили срок (по журналу)
 	Evidence        string // для «на проверке»: текст последней сдачи, начало
+	ArchivedAt      *time.Time
+	ArchivedBy      string // кто перенёс в архив
 }
 
 // AssignmentView — поручение в ответе API: с посчитанными просрочкой и сегментом.
@@ -40,8 +42,19 @@ type AssignmentView struct {
 	Status     domain.Status `json:"status"`
 	Bucket     domain.Bucket `json:"bucket"`
 	Overdue    bool          `json:"overdue"`
-	Progress   int           `json:"progress"`
+	// Deadline — метка у даты срока (просрочено, сегодня, скоро); нет — показывается просто дата.
+	Deadline *domain.Deadline `json:"deadline,omitempty"`
+	Progress int              `json:"progress"`
 	// DeadlineChanges — сколько раз переносили срок; Evidence — начало текста сдачи (только «на проверке»).
 	DeadlineChanges int    `json:"deadlineChanges"`
 	Evidence        string `json:"evidence,omitempty"`
+	// ArchivedAt — когда перенесено в архив (RFC 3339, время Душанбе); пусто — не в архиве.
+	ArchivedAt string `json:"archivedAt,omitempty"`
+}
+
+// AssignmentListItem — строка списка: поручение и действия, доступные этому пользователю
+// (по ним список показывает иконки; сервер всё равно проверит действие заново).
+type AssignmentListItem struct {
+	AssignmentView
+	Allowed []domain.Command `json:"allowed"`
 }

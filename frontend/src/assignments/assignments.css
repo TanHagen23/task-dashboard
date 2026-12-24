@@ -1,41 +1,5 @@
 /* Страницы и карточка поручений. Цвета и отступы только из theme.css. */
 
-/* --- вкладки --- */
-
-.tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.tabs button {
-  font: inherit;
-  font-weight: 600;
-  color: var(--text-muted);
-  background: transparent;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  padding: var(--space-2) var(--space-4);
-  cursor: pointer;
-}
-
-.tabs button:hover {
-  color: var(--text);
-  border-color: var(--accent);
-}
-
-.tabs button[aria-selected="true"] {
-  color: var(--text);
-  background: var(--card);
-  border-color: var(--accent);
-}
-
-.tab-count {
-  margin-left: var(--space-1);
-  color: var(--text-muted);
-  font-weight: 500;
-}
-
 /* --- строки списка --- */
 
 .row-link {
@@ -63,7 +27,7 @@
   box-shadow: inset 3px 0 0 var(--status-review);
 }
 
-.row-new td:first-child {
+.table .row-new td:first-child {
   padding-left: var(--space-3);
 }
 
@@ -84,13 +48,152 @@
   font-size: 12px;
 }
 
-.evidence-quote {
-  margin: var(--space-2) 0 0;
-  color: var(--text-muted);
-  font-size: 13px;
+/* --- таблица поручений (shared/ui/DataTable, колонки — assignments/AssignmentList) --- */
+
+/* суть жирным, не больше двух строк: строка таблицы не растёт */
+.cell-title {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.cell-title:hover {
+  color: var(--accent);
+}
+
+.data-table .col-title {
+  min-width: var(--col-title-min);
+}
+
+.data-table .col-progress {
+  width: var(--col-progress);
+}
+
+/* значение и мелкая строка под ним: отдел и ответственный, срок и «срок менялся» */
+.cell-stack {
+  display: grid;
+  gap: 0;
+  line-height: 1.3;
+}
+
+.cell-stack small {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* --- метка срока (assignments/DueDate): «Просрочено N дн.», «Сегодня», «Осталось N дн.» --- */
+
+.due-tag {
+  justify-self: start;
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  padding: 0 var(--space-2);
+  border-radius: 999px;
+  white-space: nowrap;
+  --tone: var(--status-review);
+  background: color-mix(in srgb, var(--tone) 18%, transparent);
+  color: color-mix(in srgb, var(--tone) 40%, var(--text));
+}
+
+.due-tag-overdue {
+  --tone: var(--status-overdue);
+}
+
+/* в карточке и в полосе «новое поручение»: дата и метка в одну строку */
+.due-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.cell-stack .due-tag {
+  margin-top: var(--space-1);
+}
+
+/* метка «срок менялся (N раз)» под датой одной мелкой строкой: строка таблицы не растёт */
+.data-table .deadline-note {
+  color: var(--status-review);
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+/* отдел не длиннее двух строк, полное название и ответственный — в подсказке */
+.data-table .cell-department {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+/* метки мельче */
+.data-table .status {
+  font-size: 11px;
+  padding: 0 var(--space-2);
+  line-height: 20px;
+}
+
+/* у <progress> своя ширина по умолчанию: без этого колонка «Исполнение» распирает таблицу */
+.data-table .progress {
+  min-width: 0;
+  width: var(--col-progress);
+}
+
+.data-table .progress progress {
+  width: 0;
+  min-width: 0;
+}
+
+.row-actions .icon {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.row-actions .row-action-accent {
+  color: var(--accent);
+}
+
+.table-empty {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+/* строки-карточки: полоса «новое» и отдел/срок со своей подписью */
+@container data-table (max-width: 760px) {
+  .data-table .cell-stack {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+  }
+
+  /* полоса на всю строку карточки, а не по ширине колонки */
+  .data-table .progress {
+    flex: 1;
+    width: auto;
+  }
+}
+
+.evidence-quote {
+  margin: var(--space-1) 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -139,7 +242,7 @@
   min-width: 0;
 }
 
-.detail-grid .card {
+.detail-grid .card:not(.accordion) {
   display: grid;
   gap: var(--space-4);
   min-width: 0;
@@ -179,11 +282,6 @@
 .fields dd {
   margin: 0;
   overflow-wrap: anywhere;
-}
-
-.fields .overdue-date {
-  color: var(--status-overdue);
-  font-weight: 600;
 }
 
 .fields .deadline-note {
@@ -231,4 +329,21 @@
 
 .evidence-list a {
   color: var(--accent);
+}
+
+/* --- пометка «В архиве» над карточкой --- */
+
+.archived-note {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--status-progress) 10%, var(--card));
+}
+
+.archived-note .icon {
+  color: var(--status-progress);
 }

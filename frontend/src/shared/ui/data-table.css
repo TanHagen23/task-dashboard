@@ -1,0 +1,322 @@
+/* Таблицы-списки (shared/ui/DataTable). Цвета, отступы и ширины — только переменными из theme.css. */
+
+/* карточка без своих полей: шапка таблицы и строки идут до её краёв */
+.data-table-card {
+  container: data-table / inline-size;
+  padding: 0;
+  /* скругление карточки у шапки и последней строки; если колонки не влезли — прокрутка внутри карточки */
+  overflow-x: auto;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.data-table th {
+  padding: var(--space-3);
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--text-muted);
+  background: color-mix(in srgb, var(--text) 3%, transparent);
+  border-bottom: 1px solid var(--border);
+}
+
+.data-table td {
+  padding: var(--space-3);
+  vertical-align: middle;
+}
+
+/* у краёв карточки поле шире, чем между колонками */
+.data-table th:first-child,
+.data-table td:first-child {
+  padding-left: var(--space-4);
+}
+
+.data-table th:last-child,
+.data-table td:last-child {
+  padding-right: var(--space-4);
+}
+
+.data-table tbody tr + tr td {
+  border-top: 1px solid var(--border);
+}
+
+.data-table-link {
+  cursor: pointer;
+}
+
+.data-table tbody tr:hover,
+.data-table tbody tr:focus-within {
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+
+.data-table-empty td {
+  padding: var(--space-7) var(--space-4);
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.data-table tbody .data-table-empty:hover {
+  background: none;
+}
+
+/* --- общие виды колонок --- */
+
+/* по содержимому: номер, даты, действия */
+.data-table .col-fit {
+  width: 1%;
+  white-space: nowrap;
+}
+
+/* номер записи моноширинным шрифтом (заголовок колонки — как у всех) */
+.data-table td.col-number {
+  width: 1%;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.data-table .col-actions {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+
+/* иконки действий в строке */
+.row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.row-actions .icon-button {
+  width: var(--icon-button-size-sm);
+  height: var(--icon-button-size-sm);
+}
+
+.row-actions .icon-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* --- узко: строки складываются в карточки с подписями --- */
+
+@container data-table (max-width: 760px) {
+  .data-table thead {
+    display: none;
+  }
+
+  .data-table,
+  .data-table tbody,
+  .data-table tr {
+    display: block;
+  }
+
+  .data-table tr {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-4);
+  }
+
+  .data-table tbody tr + tr {
+    border-top: 1px solid var(--border);
+  }
+
+  /* сильнее ширин и полей колонок (.col-*, :first-child) из широкого вида */
+  .data-table-card .data-table td,
+  .data-table-card .data-table tbody tr + tr td {
+    padding: 0;
+    border: 0;
+    width: auto;
+    text-align: left;
+  }
+
+  .data-table td {
+    display: block;
+  }
+
+  /* подпись слева, значение справа от неё */
+  .data-table td[data-label] {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .data-table td[data-label]::before {
+    content: attr(data-label);
+    flex: none;
+    width: var(--data-label-width);
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .data-table .col-actions {
+    padding-top: var(--space-1);
+  }
+}
+
+/* --- панель над таблицей (shared/ui/ListToolbar) --- */
+
+/* --- вкладки над таблицей --- */
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.tabs button {
+  font: inherit;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  padding: var(--space-2) var(--space-4);
+  cursor: pointer;
+}
+
+.tabs button:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.tabs button[aria-pressed="true"] {
+  color: var(--text);
+  background: var(--card);
+  border-color: var(--accent);
+}
+
+.tab-count {
+  margin-left: var(--space-1);
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+
+.list-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.list-toolbar-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.list-search {
+  position: relative;
+  width: var(--search-width);
+  max-width: 100%;
+}
+
+.list-search .icon {
+  position: absolute;
+  top: 50%;
+  left: var(--space-3);
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.list-search input,
+.list-filter select {
+  font: inherit;
+  font-size: 14px;
+  width: 100%;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  padding: var(--space-2) var(--space-3);
+}
+
+.list-search input {
+  padding-left: var(--space-8);
+}
+
+.list-filter {
+  width: var(--filter-width);
+  max-width: 100%;
+}
+
+/* период: две даты одной группой */
+.list-period {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* подпись «С даты» перед полем */
+.list-date {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.list-date input {
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  padding: var(--space-2) var(--space-3);
+  min-width: 0;
+  color-scheme: dark;
+}
+
+/* постраничный вывод */
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: 14px;
+}
+
+.pagination-buttons {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* узкая страница: поиск и фильтр во всю ширину, друг под другом */
+@container page (max-width: 640px) {
+  .list-toolbar-filters,
+  .list-search,
+  .list-filter {
+    width: 100%;
+  }
+
+  .list-period,
+  .list-date {
+    width: 100%;
+  }
+
+  .list-date {
+    justify-content: space-between;
+  }
+
+  .list-date input {
+    width: var(--filter-width);
+    max-width: 70%;
+  }
+}

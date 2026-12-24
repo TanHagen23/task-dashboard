@@ -21,12 +21,35 @@ const lockKey = 7_301_226 // pg_advisory_xact_lock, чтобы два проце
 // Это страховка от ошибки, а не парсер SQL.
 var destructive = regexp.MustCompile(`(?im)^\s*(drop\s|truncate\s|delete\s+from\s|alter\s+table\s+\S+\s+drop\s)`)
 
+// Единственное исключение — замена CHECK на CHECK с тем же именем в одной команде:
+// «ALTER TABLE t DROP CONSTRAINT c, ADD CONSTRAINT c CHECK (…)». Так в PostgreSQL расширяют
+// список допустимых значений (например, действий журнала); строки таблицы не меняются.
+var replaceCheck = regexp.MustCompile(`(?is)^\s*alter\s+table\s+(\S+)\s+drop\s+constraint\s+(\S+)\s*,\s*add\s+constraint\s+(\S+)\s+check\s*\(`)
+var dropWord = regexp.MustCompile(`(?i)\bdrop\b`)
+
 // CheckSafe возвращает ошибку, если миграция содержит разрушающую команду.
 func CheckSafe(name, sql string) error {
-	if m := destructive.FindString(sql); m != "" {
+	for _, loc := range destructive.FindAllStringIndex(sql, -1) {
+		if replacesCheck(sql[loc[0]:]) {
+			continue
+		}
+		m := sql[loc[0]:loc[1]]
 		return fmt.Errorf("миграция %s содержит разрушающую команду %q: миграции только добавляют", name, strings.TrimSpace(m))
 	}
 	return nil
+}
+
+// replacesCheck: команда (до «;») — замена CHECK тем же именем, и больше в ней ничего не удаляется.
+func replacesCheck(rest string) bool {
+	stmt, _, _ := strings.Cut(rest, ";")
+	m := replaceCheck.FindStringSubmatchIndex(stmt)
+	if m == nil {
+		return false
+	}
+	if !strings.EqualFold(stmt[m[4]:m[5]], stmt[m[6]:m[7]]) {
+		return false
+	}
+	return !dropWord.MatchString(stmt[m[1]:])
 }
 
 type migration struct{ version, sql string }

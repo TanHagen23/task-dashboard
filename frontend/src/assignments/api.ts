@@ -19,6 +19,8 @@ export const approveAssignment = (id: number) => post(`${base(id)}/approve`);
 export const returnAssignment = (id: number, reason: string) => post(`${base(id)}/return`, { reason });
 export const postponeAssignment = (id: number, dueOn: string, reason: string) =>
   post(`${base(id)}/postpone`, { dueOn, reason });
+export const archiveAssignment = (id: number) => post(`${base(id)}/archive`);
+export const unarchiveAssignment = (id: number) => post(`${base(id)}/unarchive`);
 
 export function submitAssignment(id: number, note: string, file: File | null) {
   const form = new FormData();

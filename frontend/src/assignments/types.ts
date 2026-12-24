@@ -1,8 +1,14 @@
 export type AssignmentStatus = "new" | "in_progress" | "in_review" | "done";
 export type Bucket = AssignmentStatus | "overdue";
 
-// Действия над поручением. Какие доступны, говорит сервер (поле allowed карточки).
-export type Command = "accept" | "progress" | "submit" | "approve" | "return" | "postpone";
+// Действия над поручением. Какие доступны, говорит сервер (поле allowed карточки и строки списка).
+// Метка у даты срока; её нет у исполненных и у сроков дальше 3 дней (считает сервер, «сегодня» по Душанбе).
+export interface Deadline {
+  kind: "overdue" | "today" | "soon";
+  days: number; // overdue — на сколько дней просрочено, soon — сколько осталось (1–3), today — 0
+}
+
+export type Command = "accept" | "progress" | "submit" | "approve" | "return" | "postpone" | "archive" | "unarchive";
 
 export interface Assignment {
   id: number;
@@ -16,9 +22,16 @@ export interface Assignment {
   status: AssignmentStatus;
   bucket: Bucket; // сегмент и просрочку считает сервер
   overdue: boolean;
+  deadline?: Deadline;
   progress: number;
   deadlineChanges: number; // сколько раз переносили срок
   evidence?: string; // начало текста сдачи, только у «на проверке»
+  archivedAt?: string; // RFC 3339; есть только у поручений в архиве
+}
+
+// Строка списка: поручение и действия, доступные этому пользователю (по ним — иконки в строке).
+export interface AssignmentListItem extends Assignment {
+  allowed: Command[];
 }
 
 export interface Submission {
@@ -43,6 +56,7 @@ export interface AssignmentDetail extends Assignment {
   acceptedAt?: string;
   submittedAt?: string;
   completedAt?: string;
+  archivedBy?: string; // кто перенёс в архив
   submissions: Submission[];
   history: HistoryEvent[];
   allowed: Command[];

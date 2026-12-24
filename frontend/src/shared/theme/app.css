@@ -280,11 +280,12 @@ a.button {
   background: color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
-.nav a.active .nav-icon {
+.nav a.active .icon {
   color: var(--accent);
 }
 
-.nav-icon {
+/* значок (shared/ui/Icon) */
+.icon {
   flex: none;
   width: var(--icon-size);
   height: var(--icon-size);
@@ -303,7 +304,14 @@ a.button {
   flex-direction: column;
 }
 
+/* Закреплена: колокольчик и меню пользователя доступны при прокрутке. Это же опорная точка для списка
+   уведомлений на узком экране. Слой 50: ниже выезжающего меню (79–80), окон (90) и тостов (100);
+   пока открыт список или меню пользователя, шапка поднимается выше тостов (см. ниже). */
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: var(--bg);
   min-height: var(--topbar-height);
   display: flex;
   align-items: center;
@@ -317,18 +325,19 @@ a.button {
   height: var(--icon-button-size);
 }
 
+.topbar:has(.bell-open, .user-menu-open) {
+  z-index: 110; /* раскрытый список выше тостов: его открыл сам пользователь */
+}
+
+/* прокрутка к полю или якорю не прячет их под закреплённой шапкой */
+html {
+  scroll-padding-top: var(--topbar-height);
+}
+
 /* кнопка меню видна только на узком экране */
 .topbar-burger,
 .sidebar-close {
   display: none;
-}
-
-/* пустое место справа под колокольчик уведомлений; оно же отодвигает пользователя вправо */
-.topbar-slot {
-  flex: none;
-  width: var(--icon-button-size);
-  height: var(--icon-button-size);
-  margin-left: auto;
 }
 
 .topbar .sample-badge {
@@ -640,15 +649,27 @@ a.button {
   white-space: nowrap;
 }
 
-.table .overdue-date {
-  color: var(--status-overdue);
-  font-weight: 600;
-}
-
+/* бейджи статуса всегда в одну строку: второй (просрочено) компактный, строка таблицы не растёт */
 .statuses {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  align-items: center;
   gap: var(--space-1);
+}
+
+.status-compact {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--status-icon-size);
+  height: var(--status-icon-size);
+  padding: 0;
+  border-radius: 50%;
+}
+
+.status-compact .icon {
+  width: var(--status-icon-glyph);
+  height: var(--status-icon-glyph);
 }
 
 .progress {

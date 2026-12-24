@@ -1,0 +1,92 @@
+/* Страница «Отделы». Цвета и отступы только из theme.css. */
+
+.data-table .col-head {
+  min-width: var(--col-who-min);
+}
+
+.data-table .col-count {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.data-table th.col-count {
+  text-align: right;
+}
+
+.data-table .col-load {
+  min-width: var(--col-load-min);
+}
+
+.dept-zero {
+  color: var(--text-muted);
+}
+
+.dept-overdue {
+  color: var(--status-overdue);
+  font-weight: 600;
+}
+
+/* полоса загрузки: серый трек во всю колонку, цветные сегменты — доля отдела в самом загруженном */
+.load {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.load-track {
+  flex: 1;
+  min-width: 0;
+  height: var(--bar-height);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--border);
+}
+
+.load-fill {
+  display: flex;
+  height: 100%;
+}
+
+.load-fill > span {
+  min-width: var(--space-1);
+}
+
+.load-work {
+  background: var(--status-progress);
+}
+
+.load-review {
+  background: var(--status-review);
+}
+
+.load-overdue {
+  background: var(--status-overdue);
+}
+
+.load-done {
+  background: var(--status-done);
+}
+
+.load-total {
+  min-width: var(--space-5);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* строки-карточки: счётчики с подписью слева, а не в столбик справа */
+@container data-table (max-width: 760px) {
+  .data-table .col-count,
+  .data-table th.col-count {
+    text-align: left;
+  }
+
+  .data-table .col-load {
+    min-width: 0;
+  }
+
+  .data-table td.col-load .load {
+    flex: 1;
+  }
+}
