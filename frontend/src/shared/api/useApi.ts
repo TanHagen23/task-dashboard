@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "./http";
+import { markShownInline, useInModal } from "./inlineErrors";
 
 export type State<T> = { status: "loading" } | { status: "error"; code?: string } | { status: "ready"; data: T };
 
@@ -9,6 +10,8 @@ export function useApi<T>(path: string): State<T> & { retry: () => void; reload:
   const [state, setState] = useState<State<T>>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const silent = useRef(false);
+  // внутри окна ошибку загрузки показывает само окно (ErrorState), тост её не дублирует
+  const inModal = useRef(useInModal());
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -20,6 +23,7 @@ export function useApi<T>(path: string): State<T> & { retry: () => void; reload:
         // истёкшая сессия — штатный случай: AuthProvider уже уводит на вход
         if (ctrl.signal.aborted || (err instanceof ApiError && err.code === "unauthenticated")) return;
         console.error(err);
+        if (inModal.current) markShownInline(err);
         setState({ status: "error", code: err instanceof ApiError ? err.code : undefined });
       });
     return () => ctrl.abort();

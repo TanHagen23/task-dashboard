@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { createPortal } from "react-dom";
 import { t } from "../../i18n";
 import { errorText } from "../api/errorText";
+import { InModalContext, markShownInline } from "../api/inlineErrors";
 import { useToast } from "../toast/useToast";
 import "./modal.css";
 
@@ -171,17 +172,17 @@ function ModalWindow({
             </svg>
           </button>
         </header>
-        {children}
+        <InModalContext.Provider value={true}>{children}</InModalContext.Provider>
       </div>
     </div>
   );
 }
 
 /**
- * Форма в окне: отправка блокируется на время запроса, ошибка — внутри окна,
+ * Форма в окне: отправка блокируется на время запроса, ошибка — только внутри окна,
  * после успеха — тост, затем onDone (закрыть окно и обновить данные).
- * Ошибку сервера тостом дополнительно покажет слой запросов.
- * validate — своя проверка до запроса: вернула текст — запрос не уходит, текст в окне и тостом.
+ * Тост об ошибке не показывается: окно помечает ошибку сервера как показанную (markShownInline), слой тостов её пропускает.
+ * Обрыв связи остаётся тостом. validate — своя проверка до запроса: вернула текст — запрос не уходит, текст в окне.
  */
 export function ModalForm({
   submitLabel,
@@ -217,7 +218,6 @@ export function ModalForm({
     const invalid = validate?.();
     if (invalid) {
       setError(invalid);
-      toast.error(invalid);
       return;
     }
     setBusy(true);
@@ -227,6 +227,7 @@ export function ModalForm({
       toast.success(success);
       onDone(); // busy не снимаем: окно закрывается, повторно отправить нельзя
     } catch (err) {
+      markShownInline(err);
       setError(errorText(err));
       setBusy(false);
       onFailed?.();

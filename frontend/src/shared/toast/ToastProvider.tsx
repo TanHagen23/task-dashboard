@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { t } from "../../i18n";
 import { errorText } from "../api/errorText";
 import { setApiNoticeHandler } from "../api/http";
+import { isShownInline } from "../api/inlineErrors";
 import { ToastContext, type ToastKind, type Toasts } from "./useToast";
 import "./toast.css";
 
@@ -65,7 +66,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         if (!offline.current) show("error", t("toast.offline"));
         offline.current = true;
       } else {
-        show("error", errorText(notice.error));
+        // Ошибку, которую открытое окно уже показало у себя, тостом не дублируем (иначе он закрывает заголовок и крестик).
+        // Окно помечает её в catch (микрозадача), поэтому решение откладываем на такт.
+        const { error } = notice;
+        window.setTimeout(() => {
+          if (!isShownInline(error)) show("error", errorText(error));
+        }, 0);
       }
     });
     return () => setApiNoticeHandler(() => {});

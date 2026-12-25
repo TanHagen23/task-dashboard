@@ -5,12 +5,18 @@
   "scripts": {
     "postinstall": "cd frontend && npm install",
     "dev": "concurrently --kill-others-on-fail --names backend,frontend --prefix-colors blue,green \"npm:dev:backend\" \"npm:dev:frontend\"",
-    "dev:backend": "go -C backend run ./cmd/app serve",
+    "dev:backend": "node scripts/dev-backend.mjs",
     "dev:frontend": "npm --prefix frontend run dev",
     "build": "npm --prefix frontend run build",
-    "test": "go -C backend test ./..."
+    "test": "go -C backend test ./...",
+    "migrate": "go -C backend run ./cmd/app migrate",
+    "seed": "go -C backend run ./cmd/app seed",
+    "smoke": "node scripts/smoke.mjs",
+    "backup": "node scripts/backup.mjs",
+    "restore": "node scripts/restore.mjs"
   },
   "devDependencies": {
-    "concurrently": "^10.1.0"
+    "concurrently": "^10.1.0",
+    "playwright": "^1.63.0"
   }
 }
