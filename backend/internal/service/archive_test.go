@@ -82,7 +82,7 @@ func TestArchive(t *testing.T) {
 	if list, _ := e.svc.Archived(ctx, assistant); len(list) != 0 {
 		t.Errorf("архив после возврата: %v", ids(list))
 	}
-	if all, _ := e.svc.All(ctx, assistant); !slices.Equal(all[0].Allowed, []domain.Command{domain.CommandArchive}) {
+	if all, _ := e.svc.All(ctx, assistant); !slices.Equal(all[0].Allowed, []domain.Command{domain.CommandArchive, domain.CommandProject}) {
 		t.Errorf("после возврата снова можно в архив: %v", all[0].Allowed)
 	}
 

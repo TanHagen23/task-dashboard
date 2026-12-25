@@ -43,6 +43,26 @@ var (
 	ErrFileType          = rule("file_type_not_allowed")
 	ErrFileContent       = rule("file_content_mismatch") // первые байты не совпадают с расширением
 	ErrBadFilter         = rule("bad_filter")            // неизвестное действие или исполнитель в фильтре журнала
+
+	// Проекты и привязка поручения к проекту
+	ErrProjectInvalid          = rule("project_invalid") // нет такого проекта (привязка поручения)
+	ErrProjectSame             = rule("project_same")    // у поручения уже этот проект (или его и не было)
+	ErrProjectNameRequired     = rule("project_name_required")
+	ErrProjectNameTooLong      = rule("project_name_too_long")
+	ErrProjectNameTaken        = rule("project_name_taken") // название уникально
+	ErrProjectPartnerRequired  = rule("project_partner_required")
+	ErrProjectPartnerTooLong   = rule("project_partner_too_long")
+	ErrProjectContractRequired = rule("project_contract_required")
+	ErrProjectContractTooLong  = rule("project_contract_too_long")
+	ErrProjectStageRequired    = rule("project_stage_required")
+	ErrProjectStageTooLong     = rule("project_stage_too_long")
+	ErrProjectDescTooLong      = rule("project_description_too_long")
+	ErrProjectDepartment       = rule("project_department_invalid")
+	ErrProjectStatus           = rule("project_status_invalid")
+	ErrProjectProgressInvalid  = rule("project_progress_invalid") // нет числа, null, строка или дробь
+	ErrProjectProgressRange    = rule("project_progress_out_of_range")
+	ErrProjectDatesOrder       = rule("project_dates_order") // окончание раньше начала
+	ErrProjectNoChanges        = rule("project_no_changes")
 )
 
 // Is позволяет errors.Is(err, models.ErrInvalidTransition) сравнивать по коду.

@@ -28,6 +28,8 @@ type assignmentRepo interface {
 	Chiefs(ctx context.Context) ([]models.Person, error)
 	Apply(ctx context.Context, id int, decide func(models.Assignment) (models.Change, error)) error
 	Create(ctx context.Context, year int, in models.NewAssignment) (int, error)
+	ProjectByID(ctx context.Context, id int) (models.Project, error)
+	Projects(ctx context.Context) ([]models.Project, error)
 }
 
 type fileStore interface {
@@ -136,6 +138,7 @@ func viewOf(a models.Assignment, today time.Time) models.AssignmentView {
 		Evidence:        a.Evidence,
 		ArchivedAt:      stamp(a.ArchivedAt),
 		Project:         a.Project,
+		ProjectID:       a.ProjectID,
 	}
 }
 
@@ -210,10 +213,15 @@ func (s *AssignmentService) Options(ctx context.Context, actor models.User) (mod
 	if err != nil {
 		return models.AssignmentOptions{}, err
 	}
+	projects, err := s.repo.Projects(ctx)
+	if err != nil {
+		return models.AssignmentOptions{}, err
+	}
 	return models.AssignmentOptions{
 		Today:     clock.Today(s.clock).Format(time.DateOnly),
 		Executors: executors,
 		Chiefs:    chiefs,
+		Projects:  projectChoices(projects),
 	}, nil
 }
 
@@ -224,6 +232,7 @@ type CreateInput struct {
 	AssigneeID int
 	GivenByID  int
 	DueOn      string // ГГГГ-ММ-ДД
+	ProjectID  *int   // необязательно; nil — без проекта
 }
 
 // Create заводит поручение: номер, статус «Новое» и 0% проставляются здесь и в БД, а не приходят от клиента.
@@ -259,6 +268,18 @@ func (s *AssignmentService) Create(ctx context.Context, actor models.User, in Cr
 		return 0, models.ErrGivenByInvalid
 	}
 
+	created := models.NewEvent{Action: domain.ActionAssignmentCreated, ActorID: actor.ID, At: now}
+	if in.ProjectID != nil {
+		project, err := s.repo.ProjectByID(ctx, *in.ProjectID)
+		if errors.Is(err, models.ErrNotFound) {
+			return 0, models.ErrProjectInvalid
+		}
+		if err != nil {
+			return 0, err
+		}
+		created.Details = map[string]any{"project": project.Name} // в истории: «создано в проекте…»
+	}
+
 	return s.repo.Create(ctx, today.Year(), models.NewAssignment{
 		Title:      title,
 		GivenByID:  in.GivenByID,
@@ -266,8 +287,9 @@ func (s *AssignmentService) Create(ctx context.Context, actor models.User, in Cr
 		AssigneeID: in.AssigneeID,
 		GivenOn:    today,
 		DueOn:      due,
+		ProjectID:  in.ProjectID,
 		At:         now,
-		Events:     []models.NewEvent{{Action: domain.ActionAssignmentCreated, ActorID: actor.ID, At: now}},
+		Events:     []models.NewEvent{created},
 	})
 }
 
@@ -429,6 +451,37 @@ func (s *AssignmentService) Postpone(ctx context.Context, actor models.User, id 
 			Events: []models.NewEvent{{
 				Action: domain.ActionAssignmentDeadlineChanged, ActorID: actor.ID, At: now,
 				Details: map[string]any{"from": cur.DueOn.Format(time.DateOnly), "to": due.Format(time.DateOnly), "reason": reason},
+			}},
+		}, nil
+	})
+}
+
+// SetProject — «Сменить проект»: привязывает поручение к проекту или снимает проект (projectID nil).
+// Изменение пишется в журнал: из какого проекта в какой (пусто — «без проекта»). Архивное поручение не меняется.
+func (s *AssignmentService) SetProject(ctx context.Context, actor models.User, id int, projectID *int) error {
+	if !domain.RoleMay(domain.CommandProject, actor.Role) {
+		return models.ErrForbidden
+	}
+	var name string
+	if projectID != nil {
+		p, err := s.repo.ProjectByID(ctx, *projectID)
+		if errors.Is(err, models.ErrNotFound) {
+			return models.ErrProjectInvalid
+		}
+		if err != nil {
+			return err
+		}
+		name = p.Name
+	}
+	return s.command(ctx, actor, domain.CommandProject, id, func(cur models.Assignment, now time.Time) (models.Change, error) {
+		if projectID == nil && cur.ProjectID == 0 && cur.Project == "" || projectID != nil && cur.ProjectID == *projectID {
+			return models.Change{}, models.ErrProjectSame
+		}
+		return models.Change{
+			SetProject: true, ProjectID: projectID, At: now,
+			Events: []models.NewEvent{{
+				Action: domain.ActionAssignmentProjectChanged, ActorID: actor.ID, At: now,
+				Details: map[string]any{"from": cur.Project, "to": name},
 			}},
 		}, nil
 	})

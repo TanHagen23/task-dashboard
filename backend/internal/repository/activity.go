@@ -18,11 +18,12 @@ const activityWhere = `
 	FROM activity_log l
 	JOIN users u ON u.id = l.actor_id
 	LEFT JOIN orders o ON l.entity_type = 'order' AND o.id = l.entity_id
+	LEFT JOIN projects pr ON l.entity_type = 'project' AND pr.id = l.entity_id
 	WHERE ($1 = '' OR l.action = $1)
 	  AND ($2 = 0 OR o.assignee_id = $2)
 	  AND ($3::timestamptz IS NULL OR l.created_at >= $3)
 	  AND ($4::timestamptz IS NULL OR l.created_at < $4)
-	  AND ($5 = '' OR translate(lower(concat_ws(' ', o.number, o.title, u.full_name, l.details->>'reason')), 'ё', 'е') LIKE $5)`
+	  AND ($5 = '' OR translate(lower(concat_ws(' ', o.number, o.title, pr.name, u.full_name, l.details->>'reason')), 'ё', 'е') LIKE $5)`
 
 func activityArgs(f models.ActivityFilter) []any {
 	pattern := ""
@@ -39,7 +40,8 @@ var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 func (r *AssignmentRepository) Activity(ctx context.Context, f models.ActivityFilter) ([]models.ActivityRow, error) {
 	args := append(activityArgs(f), f.Limit, f.Offset)
 	rows, err := r.pool.Query(ctx, `SELECT l.id, l.created_at, u.full_name, u.role, l.action, l.details,
-			COALESCE(o.id, 0), COALESCE(o.number, ''), COALESCE(o.title, ''), o.archived_at IS NOT NULL`+
+			COALESCE(o.id, 0), COALESCE(o.number, ''), COALESCE(o.title, ''), o.archived_at IS NOT NULL,
+			COALESCE(pr.id, 0), COALESCE(pr.name, '')`+
 		activityWhere+`
 		ORDER BY l.created_at DESC, l.id DESC
 		LIMIT $6 OFFSET $7`, args...)
@@ -49,7 +51,7 @@ func (r *AssignmentRepository) Activity(ctx context.Context, f models.ActivityFi
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (models.ActivityRow, error) {
 		var a models.ActivityRow
 		err := row.Scan(&a.ID, &a.At, &a.Actor, &a.ActorRole, &a.Action, &a.Details,
-			&a.AssignmentID, &a.Number, &a.Title, &a.Archived)
+			&a.AssignmentID, &a.Number, &a.Title, &a.Archived, &a.ProjectID, &a.ProjectName)
 		return a, err
 	})
 }

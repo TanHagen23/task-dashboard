@@ -14,6 +14,7 @@ import { sections } from "./auth/roles";
 import { DashboardPage } from "./dashboard/DashboardPage";
 import { DepartmentsPage } from "./departments/DepartmentsPage";
 import { JournalPage } from "./journal/JournalPage";
+import { ProjectDetailPage } from "./projects/ProjectDetailPage";
 import { ProjectsPage } from "./projects/ProjectsPage";
 import { AppLayout } from "./shared/layout/AppLayout";
 import { NotFoundPage } from "./shared/layout/NotFoundPage";
@@ -29,7 +30,7 @@ const pages = [
   { ...sections.myAssignments, element: <MyAssignmentsPage /> },
 ];
 
-// Страницы без пункта меню: карточка поручения. Роль проверяет и сервер.
+// Страницы без пункта меню: карточки поручения и проекта. Роль проверяет и сервер.
 // «Новое поручение» — окно на странице «Поручения», отдельной страницы нет.
 const subPages = [
   {
@@ -41,6 +42,11 @@ const subPages = [
     path: "/my/:id",
     roles: ["executor"] as const,
     element: <AssignmentDetailPage />,
+  },
+  {
+    path: "/projects/:id",
+    roles: ["chief", "assistant"] as const,
+    element: <ProjectDetailPage />,
   },
 ];
 

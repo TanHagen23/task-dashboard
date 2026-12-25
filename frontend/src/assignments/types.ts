@@ -8,7 +8,16 @@ export interface Deadline {
   days: number; // overdue — на сколько дней просрочено, soon — сколько осталось (1–3), today — 0
 }
 
-export type Command = "accept" | "progress" | "submit" | "approve" | "return" | "postpone" | "archive" | "unarchive";
+export type Command =
+  | "accept"
+  | "progress"
+  | "submit"
+  | "approve"
+  | "return"
+  | "postpone"
+  | "archive"
+  | "unarchive"
+  | "project";
 
 export interface Assignment {
   id: number;
@@ -28,6 +37,7 @@ export interface Assignment {
   evidence?: string; // начало текста сдачи, только у «на проверке»
   archivedAt?: string; // RFC 3339; есть только у поручений в архиве
   project?: string; // название проекта, если поручение к нему привязано
+  projectId?: number;
 }
 
 // Строка списка: поручение и действия, доступные этому пользователю (по ним — иконки в строке).
@@ -73,4 +83,5 @@ export interface AssignmentOptions {
   today: string; // ГГГГ-ММ-ДД
   executors: Person[];
   chiefs: Person[];
+  projects: { id: number; name: string }[];
 }

@@ -15,7 +15,10 @@ import (
 
 type Result struct {
 	Departments, Users, Projects, Assignments, Events int // сколько строк добавлено
-	SkippedAssignments                                int // уже были в БД
+	// ProjectsFilled — проекты, заведённые до миграции 0004, у которых пустые новые поля (отдел, даты, описание):
+	// сид заполняет только пустое, заполненное не трогает.
+	ProjectsFilled     int
+	SkippedAssignments int // уже были в БД
 	// ForeignAssignments — в БД уже есть поручения, а демо-набора среди них нет. Такую базу сид не трогает:
 	// поручения и проекты не добавляются (отделы и пользователи — как обычно), иначе данные перемешались бы.
 	ForeignAssignments int
@@ -90,15 +93,35 @@ func Run(ctx context.Context, pool *pgxpool.Pool, clk clock.Clock, password stri
 
 	projectIDs := make([]int, len(plan.Projects))
 	for i, p := range plan.Projects {
-		tag, err := tx.Exec(ctx, `INSERT INTO projects (name, partner, contract, stage, status, progress, created_at, updated_at)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$7) ON CONFLICT (name) DO NOTHING`,
-			p.Name, p.Partner, p.Contract, p.Stage, p.Status, p.Progress, p.UpdatedAt)
+		tag, err := tx.Exec(ctx, `INSERT INTO projects
+				(name, partner, contract, stage, department_id, status, progress, start_on, end_on, description, created_at, updated_at)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (name) DO NOTHING`,
+			p.Name, p.Partner, p.Contract, p.Stage, deptIDs[p.Dept], p.Status, p.Progress, p.StartOn, p.EndOn, p.Description,
+			p.CreatedAt, p.UpdatedAt)
 		if err != nil {
 			return res, fmt.Errorf("проект %q: %w", p.Name, err)
 		}
+		inserted := tag.RowsAffected() > 0
 		res.Projects += int(tag.RowsAffected())
 		if err := tx.QueryRow(ctx, `SELECT id FROM projects WHERE name = $1`, p.Name).Scan(&projectIDs[i]); err != nil {
 			return res, err
+		}
+		filled := false
+		if !inserted {
+			// проект уже есть: если он из времён до 0004 и новые поля пусты, заполняем их; заполненное не трогаем
+			tag, err := tx.Exec(ctx, `UPDATE projects SET department_id = $2, start_on = $3, end_on = $4, description = $5
+				WHERE id = $1 AND department_id IS NULL AND start_on IS NULL AND end_on IS NULL AND description = ''`,
+				projectIDs[i], deptIDs[p.Dept], p.StartOn, p.EndOn, p.Description)
+			if err != nil {
+				return res, fmt.Errorf("проект %q: %w", p.Name, err)
+			}
+			filled = tag.RowsAffected() > 0
+			res.ProjectsFilled += int(tag.RowsAffected())
+		}
+		if inserted || filled {
+			if err := insertProjectEvents(ctx, tx, projectIDs[i], p, userIDs["assistant"], &res); err != nil {
+				return res, err
+			}
 		}
 	}
 
@@ -160,4 +183,27 @@ func Run(ctx context.Context, pool *pgxpool.Pool, clk clock.Clock, password stri
 		}
 	}
 	return res, tx.Commit(ctx)
+}
+
+// insertProjectEvents пишет историю проекта, если в журнале про него ещё ничего нет.
+func insertProjectEvents(ctx context.Context, tx pgx.Tx, id int, p ProjectPlan, assistant int, res *Result) error {
+	var has bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM activity_log WHERE entity_type = 'project' AND entity_id = $1)`, id).Scan(&has); err != nil {
+		return err
+	}
+	if has {
+		return nil
+	}
+	for _, e := range p.Events {
+		details, err := json.Marshal(e.Details)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO activity_log (entity_type, entity_id, actor_id, action, details, created_at)
+			VALUES ('project',$1,$2,$3,$4,$5)`, id, assistant, e.Action, details, e.At); err != nil {
+			return fmt.Errorf("событие проекта %q: %w", p.Name, err)
+		}
+		res.Events++
+	}
+	return nil
 }

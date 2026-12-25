@@ -5,6 +5,7 @@ import { Page } from "../shared/layout/Page";
 import { EmptyState, ErrorState, LoadingState } from "../shared/ui/State";
 import { DashboardGrid } from "./DashboardGrid";
 import { DepartmentBars } from "./DepartmentBars";
+import { ProjectsBlock } from "./ProjectsBlock";
 import { StatCards } from "./StatCards";
 import { StatusDonut } from "./StatusDonut";
 import { useDashboard } from "./useDashboard";
@@ -36,6 +37,7 @@ export function DashboardPage() {
             <DepartmentBars departments={data.departments} />
             <WeekColumns weeks={data.weeks} />
           </section>
+          <ProjectsBlock projects={data.projects} />
           <AssignmentTable
             items={data.items}
             showAssignee

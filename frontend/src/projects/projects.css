@@ -1,7 +1,12 @@
-/* Страница «Проекты». Цвета и отступы только из theme.css. */
+/* Проекты: список, карточка, окно и блок на дашборде. Цвета и отступы только из theme.css. */
 
+/* цвета статусов проекта: «в работе» как у поручений, «завершён» тише остальных */
 .status-on_track {
   --tone: var(--status-done);
+}
+
+.status-in_work {
+  --tone: var(--status-progress);
 }
 
 .status-delayed {
@@ -12,8 +17,11 @@
   --tone: var(--status-overdue);
 }
 
-.data-table .col-partner,
-.data-table .col-stage {
+.status-completed {
+  --tone: var(--status-new);
+}
+
+.data-table .col-partner {
   min-width: var(--col-who-min);
 }
 
@@ -23,4 +31,43 @@
   font-size: 13px;
   color: var(--text-muted);
   white-space: nowrap;
+}
+
+/* отдел не длиннее двух строк (как у поручений), без собственной ширины */
+.data-table .col-department {
+  min-width: var(--col-who-min);
+}
+
+/* статус и полоса под ним; бейдж не растягивается на всю колонку */
+.data-table .col-status {
+  width: 1%;
+}
+
+.data-table .col-status .cell-stack {
+  gap: var(--space-1);
+  justify-items: start;
+}
+
+/* карточка: описание с переносами строк, как ввели */
+.project-description {
+  white-space: pre-wrap;
+}
+
+/* поручения проекта: заголовок и таблица одним блоком */
+.project-orders {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* окно проекта: два поля в строку, на телефоне друг под другом */
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+@media (max-width: 480px) {
+  .form-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

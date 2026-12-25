@@ -23,6 +23,7 @@ type assignmentService interface {
 	Approve(ctx context.Context, actor models.User, id int) error
 	Return(ctx context.Context, actor models.User, id int, reason string) error
 	Postpone(ctx context.Context, actor models.User, id int, dueOn, reason string) error
+	SetProject(ctx context.Context, actor models.User, id int, projectID *int) error
 	Archive(ctx context.Context, actor models.User, id int) error
 	Unarchive(ctx context.Context, actor models.User, id int) error
 	OpenFile(ctx context.Context, actor models.User, id, submissionID int) (service.File, error)

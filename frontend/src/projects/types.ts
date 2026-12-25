@@ -1,4 +1,12 @@
-export type ProjectStatus = "on_track" | "delayed" | "at_risk";
+import type { AssignmentListItem, Deadline } from "../assignments/types";
+
+export type ProjectStatus = "on_track" | "in_work" | "delayed" | "at_risk" | "completed";
+
+/** Статусы в порядке формы и фильтра. */
+export const PROJECT_STATUSES: readonly ProjectStatus[] = ["on_track", "in_work", "delayed", "at_risk", "completed"];
+
+/** Действия над проектом; какие доступны, говорит сервер (поле allowed). */
+export type ProjectCommand = "project_edit";
 
 export interface Project {
   id: number;
@@ -6,8 +14,56 @@ export interface Project {
   partner: string; // компания-партнёр
   contract: string; // номер договора
   stage: string;
+  departmentId?: number; // нет у проектов, заведённых до карточки проекта
+  department?: string;
   status: ProjectStatus;
   progress: number;
+  startOn?: string; // ГГГГ-ММ-ДД
+  endOn?: string;
+  deadline?: Deadline; // метка у даты окончания; нет у завершённого проекта
+  description: string;
   updatedAt: string; // RFC 3339, время Службы
   assignments: number; // поручений в проекте, архивные не считаются
+  allowed: ProjectCommand[];
+}
+
+export interface ProjectChange {
+  field: string; // name, partner, contract, stage, department, status, progress, startOn, endOn, description
+  from?: string; // у описания значений нет
+  to?: string;
+}
+
+export interface ProjectEvent {
+  id: number;
+  action: "project_created" | "project_updated";
+  actor: string;
+  details: { changes?: ProjectChange[] };
+  at: string;
+}
+
+export interface ProjectDetail extends Project {
+  createdAt: string;
+  items: AssignmentListItem[]; // поручения проекта без архивных
+  history: ProjectEvent[];
+}
+
+/** Тело создания и правки проекта (PUT и POST /api/projects). */
+export interface ProjectInput {
+  name: string;
+  partner: string;
+  contract: string;
+  stage: string;
+  departmentId: number;
+  status: ProjectStatus;
+  progress: number;
+  startOn: string;
+  endOn: string;
+  description: string;
+}
+
+/** Блок «Проекты» на дашборде (поле projects ответа GET /api/dashboard). */
+export interface DashboardProjects {
+  total: number;
+  counts: Record<ProjectStatus, number>;
+  nearest: { id: number; name: string; status: ProjectStatus; progress: number; endOn: string; deadline?: Deadline }[];
 }

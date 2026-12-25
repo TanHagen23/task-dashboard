@@ -29,7 +29,7 @@ const selectAssignment = `SELECT o.id, o.number, o.title, g.full_name, c.full_na
 			WHERE l.entity_type = 'order' AND l.entity_id = o.id AND l.action = 'order_deadline_changed'),
 		COALESCE(CASE WHEN o.status = 'in_review'
 			THEN (SELECT left(s.note, 400) FROM order_submissions s WHERE s.order_id = o.id ORDER BY s.id DESC LIMIT 1) END, ''),
-		o.archived_at, COALESCE(ab.full_name, ''), COALESCE(p.name, '')
+		o.archived_at, COALESCE(ab.full_name, ''), COALESCE(p.name, ''), COALESCE(p.id, 0)
 	FROM orders o
 	JOIN users g ON g.id = o.given_by
 	JOIN users c ON c.id = o.created_by
@@ -46,7 +46,7 @@ func scanAssignment(row interface{ Scan(...any) error }) (models.Assignment, err
 	var a models.Assignment
 	err := row.Scan(&a.ID, &a.Number, &a.Title, &a.GivenBy, &a.CreatedBy, &a.AssigneeID, &a.Assignee, &a.Department,
 		&a.GivenOn, &a.DueOn, &a.Status, &a.Progress, &a.AcceptedAt, &a.SubmittedAt, &a.CompletedAt,
-		&a.DeadlineChanges, &a.Evidence, &a.ArchivedAt, &a.ArchivedBy, &a.Project)
+		&a.DeadlineChanges, &a.Evidence, &a.ArchivedAt, &a.ArchivedBy, &a.Project, &a.ProjectID)
 	return a, err
 }
 
@@ -185,6 +185,11 @@ func (r *AssignmentRepository) Apply(ctx context.Context, id int, decide func(mo
 		ch.Unarchive, ch.ArchivedAt, ch.ArchivedBy); err != nil {
 		return fmt.Errorf("обновление поручения %d: %w", id, err)
 	}
+	if ch.SetProject {
+		if err := setProjectLink(ctx, tx, id, ch.ProjectID); err != nil {
+			return err
+		}
+	}
 	if s := ch.Submission; s != nil {
 		var name, key *string
 		var size *int64
@@ -227,13 +232,39 @@ func (r *AssignmentRepository) Create(ctx context.Context, year int, in models.N
 		fmt.Sprintf("%s%03d", prefix, next), in.Title, in.GivenByID, in.CreatedBy, in.AssigneeID, in.GivenOn, in.DueOn, in.At).Scan(&id); err != nil {
 		return 0, fmt.Errorf("новое поручение: %w", err)
 	}
+	if in.ProjectID != nil {
+		if err := setProjectLink(ctx, tx, id, in.ProjectID); err != nil {
+			return 0, err
+		}
+	}
 	if err := insertEvents(ctx, tx, id, in.Events); err != nil {
 		return 0, err
 	}
 	return id, tx.Commit(ctx)
 }
 
+// setProjectLink привязывает поручение к проекту (или меняет проект). projectID nil — снимает привязку:
+// удаляется только строка связи, само поручение и проект остаются, а что было, видно в журнале.
+func setProjectLink(ctx context.Context, tx pgx.Tx, id int, projectID *int) error {
+	if projectID == nil {
+		if _, err := tx.Exec(ctx, `DELETE FROM project_orders WHERE order_id = $1`, id); err != nil {
+			return fmt.Errorf("снятие проекта у поручения %d: %w", id, err)
+		}
+		return nil
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO project_orders (order_id, project_id) VALUES ($1, $2)
+		ON CONFLICT (order_id) DO UPDATE SET project_id = EXCLUDED.project_id`, id, *projectID); err != nil {
+		return fmt.Errorf("проект поручения %d: %w", id, err)
+	}
+	return nil
+}
+
 func insertEvents(ctx context.Context, tx pgx.Tx, id int, events []models.NewEvent) error {
+	return insertEntityEvents(ctx, tx, "order", id, events)
+}
+
+// insertEntityEvents пишет события журнала о записи: поручении ('order') или проекте ('project').
+func insertEntityEvents(ctx context.Context, tx pgx.Tx, entityType string, id int, events []models.NewEvent) error {
 	for _, e := range events {
 		details := e.Details
 		if details == nil {
@@ -244,7 +275,7 @@ func insertEvents(ctx context.Context, tx pgx.Tx, id int, events []models.NewEve
 			return err
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO activity_log (entity_type, entity_id, actor_id, action, details, created_at)
-			VALUES ('order',$1,$2,$3,$4,$5)`, id, e.ActorID, e.Action, raw, e.At); err != nil {
+			VALUES ($1,$2,$3,$4,$5,$6)`, entityType, id, e.ActorID, e.Action, raw, e.At); err != nil {
 			return fmt.Errorf("журнал %s: %w", e.Action, err)
 		}
 	}

@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { t } from "../i18n";
 import { formatDate } from "../shared/format";
+import { useApi } from "../shared/api/useApi";
+import { Loaded } from "../shared/ui/Loaded";
 import { useToast } from "../shared/toast/useToast";
 import { Modal, ModalForm } from "../shared/ui/Modal";
 import {
@@ -9,13 +11,14 @@ import {
   archiveAssignment,
   postponeAssignment,
   returnAssignment,
+  setAssignmentProject,
   setProgress,
   submitAssignment,
   unarchiveAssignment,
 } from "./api";
-import type { AssignmentDetail, Command } from "./types";
+import type { AssignmentDetail, AssignmentOptions, Command } from "./types";
 
-type Dialog = "progress" | "submit" | "approve" | "return" | "postpone";
+type Dialog = "progress" | "submit" | "approve" | "return" | "postpone" | "project";
 // действия без окна: «Принято» и архив (обратимы, причина не нужна)
 type Direct = "accept" | "archive" | "unarchive";
 
@@ -81,6 +84,7 @@ export function AssignmentActions({ detail, onChanged }: { detail: AssignmentDet
       {opener("approve", t("action.approve"), true)}
       {opener("return", t("action.returnForRework"))}
       {opener("postpone", t("action.postpone"))}
+      {opener("project", t("action.changeProject"))}
       {direct("archive", t("action.archive"), archiveAssignment, t("toast.archived", { number: detail.number }))}
       {direct("unarchive", t("action.unarchive"), unarchiveAssignment, t("toast.unarchived", { number: detail.number }), true)}
 
@@ -106,6 +110,9 @@ export function AssignmentActions({ detail, onChanged }: { detail: AssignmentDet
       </Modal>
       <Modal open={dialog === "postpone"} title={t("action.postpone")} onClose={close}>
         <PostponeForm id={id} current={detail.dueOn} {...formProps} />
+      </Modal>
+      <Modal open={dialog === "project"} title={t("action.changeProject")} onClose={close}>
+        <ChangeProjectForm detail={detail} {...formProps} />
       </Modal>
     </>
   );
@@ -202,6 +209,52 @@ export function PostponeForm({ id, current, ...rest }: FormProps & { current: st
         <textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} aria-required="true" />
       </label>
       <p className="muted hint">{t("form.postponeHint")}</p>
+    </ModalForm>
+  );
+}
+
+// «Сменить проект»: выбор из проектов или «Без проекта». Список проектов приходит со справочниками формы поручения.
+function ChangeProjectForm({ detail, ...rest }: Omit<FormProps, "id"> & { detail: AssignmentDetail }) {
+  const options = useApi<AssignmentOptions>("/api/assignments/options");
+  if (options.status === "ready") return <ProjectFields detail={detail} projects={options.data.projects} {...rest} />;
+  // загрузка списка и ошибка — внутри окна, с теми же отступами, что у тела формы
+  return (
+    <div className="modal-body">
+      <Loaded query={options}>{() => null}</Loaded>
+    </div>
+  );
+}
+
+function ProjectFields({
+  detail,
+  projects,
+  ...rest
+}: Omit<FormProps, "id"> & { detail: AssignmentDetail; projects: AssignmentOptions["projects"] }) {
+  const [projectId, setProjectId] = useState(detail.projectId ? String(detail.projectId) : "");
+  const chosen = projects.find((p) => String(p.id) === projectId);
+  return (
+    <ModalForm
+      submitLabel={t("action.save")}
+      success={
+        chosen
+          ? t("toast.projectSet", { number: detail.number, name: chosen.name })
+          : t("toast.projectCleared", { number: detail.number })
+      }
+      onSubmit={() => setAssignmentProject(detail.id, projectId ? Number(projectId) : null)}
+      {...rest}
+    >
+      <label className="field">
+        {t("form.project")}
+        <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+          <option value="">{t("form.projectNone")}</option>
+          {projects.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="muted hint">{t("form.projectHint")}</p>
     </ModalForm>
   );
 }

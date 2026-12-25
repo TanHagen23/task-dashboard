@@ -7,6 +7,7 @@ import (
 	"mime"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"taskdashboard/internal/middleware"
 	"taskdashboard/internal/models"
@@ -73,12 +74,13 @@ func (h *AssignmentHandler) Create(w http.ResponseWriter, r *http.Request) {
 		AssigneeID int    `json:"assigneeId"`
 		GivenByID  int    `json:"givenById"`
 		DueOn      string `json:"dueOn"`
+		ProjectID  *int   `json:"projectId"` // необязательно: null или без поля — без проекта
 	}
 	if !decodeJSON(w, r, &body) {
 		return
 	}
 	id, err := h.svc.Create(r.Context(), user, service.CreateInput{
-		Title: body.Title, AssigneeID: body.AssigneeID, GivenByID: body.GivenByID, DueOn: body.DueOn,
+		Title: body.Title, AssigneeID: body.AssigneeID, GivenByID: body.GivenByID, DueOn: body.DueOn, ProjectID: body.ProjectID,
 	})
 	if err != nil {
 		fail(w, r, err)
@@ -152,6 +154,28 @@ func (h *AssignmentHandler) Postpone(w http.ResponseWriter, r *http.Request) {
 	}
 	h.withJSON(w, r, &body, func(u models.User, id int) error {
 		return h.svc.Postpone(r.Context(), u, id, body.DueOn, body.Reason)
+	})
+}
+
+// Project — POST /api/assignments/{id}/project {"projectId": 3} или {"projectId": null} (снять проект).
+// Поле обязательно: пустое тело не должно молча снимать проект.
+func (h *AssignmentHandler) Project(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ProjectID json.RawMessage `json:"projectId"`
+	}
+	h.withJSON(w, r, &body, func(u models.User, id int) error {
+		raw := strings.TrimSpace(string(body.ProjectID))
+		if raw == "" {
+			return models.ErrProjectInvalid
+		}
+		if raw == "null" {
+			return h.svc.SetProject(r.Context(), u, id, nil)
+		}
+		projectID, err := strconv.Atoi(raw)
+		if err != nil || projectID <= 0 {
+			return models.ErrProjectInvalid
+		}
+		return h.svc.SetProject(r.Context(), u, id, &projectID)
 	})
 }
 

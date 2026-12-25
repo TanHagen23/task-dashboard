@@ -1,4 +1,5 @@
 import type { Assignment, Bucket } from "../assignments/types";
+import type { DashboardProjects } from "../projects/types";
 
 /** Ответ GET /api/dashboard. Все цифры считает сервер. */
 export interface Dashboard {
@@ -11,4 +12,5 @@ export interface Dashboard {
   departments: { name: string; count: number }[];
   weeks: { from: string; to: string; count: number }[];
   items: Assignment[];
+  projects: DashboardProjects;
 }

@@ -6,6 +6,7 @@ package seed
 import (
 	"fmt"
 	"sort"
+	"strconv"
 	"time"
 
 	"taskdashboard/internal/clock"
@@ -40,9 +41,13 @@ type SubmissionPlan struct {
 // ProjectPlan — проект. Статус и процент вводятся вручную, как в самом приложении.
 type ProjectPlan struct {
 	Name, Partner, Contract, Stage string
-	Status                         string // on_track | delayed | at_risk
+	Dept                           int    // ответственный отдел: индекс в Plan.Departments
+	Status                         string // domain.ProjectStatuses
 	Progress                       int
-	UpdatedAt                      time.Time
+	StartOn, EndOn                 time.Time
+	Description                    string
+	CreatedAt, UpdatedAt           time.Time
+	Events                         []EventPlan // история проекта: создан, затем правки (entity_type = 'project')
 }
 
 type AssignmentPlan struct {
@@ -86,19 +91,33 @@ var users = []UserPlan{
 	{"head_digital", "Умеда Шарипова", "executor", 5},
 }
 
-// projectSpec — проект; updatedAgo — сколько дней назад его последний раз обновляли.
+// projectSpec — проект. Дни — от сегодняшнего: startAgo и createdAgo назад, endIn вперёд (отрицательное — срок прошёл),
+// updatedAgo — когда обновляли последний раз. prevStatus и prevProgress (если заданы) — каким проект был до этого обновления:
+// из них собирается запись «изменён» в истории.
 type projectSpec struct {
-	name, partner, contract, stage, status string
-	progress, updatedAgo                   int
+	name, partner, contract, stage string
+	dept                           int
+	status                         string
+	progress                       int
+	startAgo, endIn                int
+	description                    string
+	createdAgo, updatedAgo         int
+	prevStatus                     string
+	prevProgress                   int
 }
 
 // Компании и договоры вымышленные.
 var projectSpecs = []projectSpec{
-	{"Модернизация магистральной сети", "ООО «Сигнал-Строй»", "Д-2026/014", "Монтаж оборудования", "on_track", 68, 2},
-	{"Связь в горных районах", "ООО «Высота-Связь»", "Д-2026/021", "Строительство вышек", "at_risk", 32, 5},
-	{"Единый центр обращений", "АО «Контакт-Сервис»", "Д-2026/009", "Опытная эксплуатация", "on_track", 84, 1},
-	{"Резервное электропитание узлов связи", "ООО «ЭнергоУзел»", "Д-2026/017", "Поставка оборудования", "delayed", 46, 3},
-	{"Обновление сайта и онлайн-обращения", "ООО «Веб-Студия Линия»", "Д-2026/025", "Разработка", "delayed", 55, 4},
+	{"Модернизация магистральной сети", "ООО «Сигнал-Строй»", "Д-2026/014", "Монтаж оборудования", 0, "in_work", 68, 130, 45,
+		"Замена магистральных узлов и прокладка новых линий между районными центрами.", 134, 2, "", 0},
+	{"Связь в горных районах", "ООО «Высота-Связь»", "Д-2026/021", "Строительство вышек", 1, "at_risk", 32, 150, 20,
+		"Вышки и базовые станции для посёлков, где сейчас нет устойчивой связи. Есть риск не успеть до снега.", 155, 5, "delayed", 35},
+	{"Единый центр обращений", "АО «Контакт-Сервис»", "Д-2026/009", "Опытная эксплуатация", 2, "on_track", 84, 200, 12,
+		"Единый номер и рабочие места операторов для приёма обращений абонентов.", 205, 1, "", 0},
+	{"Резервное электропитание узлов связи", "ООО «ЭнергоУзел»", "Д-2026/017", "Поставка оборудования", 0, "delayed", 46, 140, -3,
+		"Источники бесперебойного питания и аккумуляторы для узлов связи. Поставка оборудования отстаёт от графика.", 145, 3, "in_work", 50},
+	{"Обновление сайта и онлайн-обращения", "ООО «Веб-Студия Линия»", "Д-2026/025", "Разработка", 5, "delayed", 55, 90, 60,
+		"Новый сайт Службы и форма онлайн-обращений абонентов.", 95, 4, "on_track", 60},
 }
 
 // story собирает историю одного поручения. Дни — от сегодняшнего (отрицательные — в прошлом),
@@ -287,10 +306,23 @@ func Build(now time.Time) Plan {
 		if updated.After(now) {
 			updated = now
 		}
-		p.Projects = append(p.Projects, ProjectPlan{
-			Name: ps.name, Partner: ps.partner, Contract: ps.contract, Stage: ps.stage,
-			Status: ps.status, Progress: ps.progress, UpdatedAt: updated,
-		})
+		created := clock.At(clock.AddDays(today, -ps.createdAgo), 10)
+		pr := ProjectPlan{
+			Name: ps.name, Partner: ps.partner, Contract: ps.contract, Stage: ps.stage, Dept: ps.dept,
+			Status: ps.status, Progress: ps.progress, Description: ps.description,
+			StartOn: clock.AddDays(today, -ps.startAgo), EndOn: clock.AddDays(today, ps.endIn),
+			CreatedAt: created, UpdatedAt: updated,
+			Events: []EventPlan{{Actor: ActorAssistant, Action: domain.ActionProjectCreated, At: created, Details: map[string]any{}}},
+		}
+		if ps.prevStatus != "" {
+			changes := []map[string]string{
+				{"field": "status", "from": ps.prevStatus, "to": ps.status},
+				{"field": "progress", "from": strconv.Itoa(ps.prevProgress), "to": strconv.Itoa(ps.progress)},
+			}
+			pr.Events = append(pr.Events, EventPlan{Actor: ActorAssistant, Action: domain.ActionProjectUpdated, At: updated,
+				Details: map[string]any{"changes": changes}})
+		}
+		p.Projects = append(p.Projects, pr)
 	}
 
 	for i, sp := range assignmentSpecs {

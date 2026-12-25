@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -514,7 +515,7 @@ func TestDetail(t *testing.T) {
 	if d, _ := e.svc.Detail(ctx, headA, 1); len(d.Allowed) != 0 {
 		t.Errorf("исполнителю на проверке ничего не доступно: %v", d.Allowed)
 	}
-	if d, _ := e.svc.Detail(ctx, assistant, 1); len(d.Allowed) != 1 || d.Allowed[0] != domain.CommandPostpone {
+	if d, _ := e.svc.Detail(ctx, assistant, 1); !slices.Equal(d.Allowed, []domain.Command{domain.CommandPostpone, domain.CommandProject}) {
 		t.Errorf("помощнику: %v", d.Allowed)
 	}
 	if _, err := e.svc.Detail(ctx, headB, 1); !errors.Is(err, models.ErrNotFound) {

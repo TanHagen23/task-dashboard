@@ -8,6 +8,7 @@ export interface NewAssignment {
   assigneeId: number;
   givenById: number;
   dueOn: string;
+  projectId?: number | null; // необязательно: сразу привязать к проекту
 }
 
 export const createAssignment = (body: NewAssignment) =>
@@ -19,6 +20,8 @@ export const approveAssignment = (id: number) => post(`${base(id)}/approve`);
 export const returnAssignment = (id: number, reason: string) => post(`${base(id)}/return`, { reason });
 export const postponeAssignment = (id: number, dueOn: string, reason: string) =>
   post(`${base(id)}/postpone`, { dueOn, reason });
+/** Сменить проект поручения; null снимает проект. */
+export const setAssignmentProject = (id: number, projectId: number | null) => post(`${base(id)}/project`, { projectId });
 export const archiveAssignment = (id: number) => post(`${base(id)}/archive`);
 export const unarchiveAssignment = (id: number) => post(`${base(id)}/unarchive`);
 

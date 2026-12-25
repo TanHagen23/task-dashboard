@@ -95,12 +95,10 @@ function Fields({ d }: { d: AssignmentDetail }) {
         <>
           <dt>{t("assignment.project")}</dt>
           <dd>
-            {role === "executor" ? (
+            {role === "executor" || !d.projectId ? (
               d.project
             ) : (
-              <Link to={`/assignments?project=${encodeURIComponent(d.project)}`} title={t("project.openAssignments")}>
-                {d.project}
-              </Link>
+              <Link to={`/projects/${d.projectId}`}>{d.project}</Link>
             )}
           </dd>
         </>
@@ -192,7 +190,16 @@ function eventText(e: HistoryEvent): { text: string; reason?: string; file?: str
   const text = (key: Parameters<typeof t>[0], vars?: Record<string, string | number>) => t(key, vars);
   switch (e.action) {
     case "order_created":
-      return { text: text("event.order_created") };
+      return {
+        text:
+          typeof d.project === "string" && d.project
+            ? text("event.order_createdInProject", { project: d.project })
+            : text("event.order_created"),
+      };
+    case "order_project_changed": {
+      const name = (v: unknown) => (typeof v === "string" && v ? v : text("event.order_noProject"));
+      return { text: text("event.order_project_changed", { from: name(d.from), to: name(d.to) }) };
+    }
     case "order_accepted":
       return { text: d.implicit ? text("event.order_acceptedImplicit") : text("event.order_accepted") };
     case "order_progress_changed":

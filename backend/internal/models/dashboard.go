@@ -18,6 +18,7 @@ type Dashboard struct {
 	Departments     []DepartmentCount `json:"departments"`
 	Weeks           []WeekCount       `json:"weeks"`
 	Items           []AssignmentView  `json:"items"`
+	Projects        DashboardProjects `json:"projects"`
 }
 
 type DepartmentCount struct {

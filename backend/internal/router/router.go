@@ -42,6 +42,7 @@ func New(h handler.Handlers, auth middleware.Authenticator) http.Handler {
 	mux.Handle("POST /api/assignments/{id}/submit", middleware.RequireRole(auth, http.HandlerFunc(assignment.Submit), domain.RoleExecutor))
 	mux.Handle("POST /api/assignments/{id}/approve", middleware.RequireRole(auth, assignment.Approve(), domain.RoleChief))
 	mux.Handle("POST /api/assignments/{id}/return", middleware.RequireRole(auth, http.HandlerFunc(assignment.Return), domain.RoleChief))
+	mux.Handle("POST /api/assignments/{id}/project", middleware.RequireRole(auth, http.HandlerFunc(assignment.Project), domain.RoleAssistant))
 	mux.Handle("POST /api/assignments/{id}/archive", middleware.RequireRole(auth, assignment.Archive(), domain.RoleAssistant))
 	mux.Handle("POST /api/assignments/{id}/unarchive", middleware.RequireRole(auth, assignment.Unarchive(), domain.RoleAssistant))
 
@@ -55,8 +56,13 @@ func New(h handler.Handlers, auth middleware.Authenticator) http.Handler {
 		domain.RoleChief, domain.RoleAssistant))
 	mux.Handle("GET /api/departments", middleware.RequireRole(auth, http.HandlerFunc(h.Departments.List),
 		domain.RoleChief, domain.RoleAssistant))
+	// проекты: читают начальник и помощник, заводит и правит только помощник (остальным 403 до сервиса)
 	mux.Handle("GET /api/projects", middleware.RequireRole(auth, http.HandlerFunc(h.Projects.List),
 		domain.RoleChief, domain.RoleAssistant))
+	mux.Handle("GET /api/projects/{id}", middleware.RequireRole(auth, http.HandlerFunc(h.Projects.Get),
+		domain.RoleChief, domain.RoleAssistant))
+	mux.Handle("POST /api/projects", middleware.RequireRole(auth, http.HandlerFunc(h.Projects.Create), domain.RoleAssistant))
+	mux.Handle("PUT /api/projects/{id}", middleware.RequireRole(auth, http.HandlerFunc(h.Projects.Update), domain.RoleAssistant))
 	mux.Handle("GET /api/notifications", middleware.RequireRole(auth, http.HandlerFunc(h.Notifications.Get), any3...))
 
 	// все изменяющие запросы, включая вход и выход, — только со страницы приложения (CSRF)

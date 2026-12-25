@@ -2,6 +2,9 @@ import { t } from "../i18n";
 import { formatDate } from "../shared/format";
 import type { Assignment, Deadline } from "./types";
 
+/** Дата и метка срока: у поручения это срок, у проекта дата окончания (поля те же по смыслу). */
+export type Due = Pick<Assignment, "dueOn" | "deadline">;
+
 /** Текст метки: «Просрочено 5 дн.», «Сегодня», «Осталось 2 дн.». */
 export function deadlineText(d: Deadline): string {
   return d.kind === "today" ? t("deadline.today") : t(`deadline.${d.kind}`, { n: d.days });
@@ -19,7 +22,7 @@ export function DeadlineTag({ deadline }: { deadline?: Deadline }) {
  * тогда это просто дата. stack — метка мелкой строкой под датой (таблицы), inline — в той же строке.
  * note — «срок менялся (N раз)»: в таблицах под датой, в карточке после неё.
  */
-export function DueDate({ a, layout = "stack", note }: { a: Assignment; layout?: "stack" | "inline"; note?: string | null }) {
+export function DueDate({ a, layout = "stack", note }: { a: Due; layout?: "stack" | "inline"; note?: string | null }) {
   const date = <span>{formatDate(a.dueOn)}</span>;
   if (layout === "inline") {
     return (

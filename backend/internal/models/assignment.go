@@ -27,7 +27,8 @@ type Assignment struct {
 	Evidence        string // для «на проверке»: текст последней сдачи, начало
 	ArchivedAt      *time.Time
 	ArchivedBy      string // кто перенёс в архив
-	Project         string // проект, к которому привязано поручение; пусто — без проекта
+	ProjectID       int    // 0 — без проекта
+	Project         string // название проекта, к которому привязано поручение; пусто — без проекта
 }
 
 // AssignmentView — поручение в ответе API: с посчитанными просрочкой и сегментом.
@@ -52,7 +53,8 @@ type AssignmentView struct {
 	// ArchivedAt — когда перенесено в архив (RFC 3339, время Душанбе); пусто — не в архиве.
 	ArchivedAt string `json:"archivedAt,omitempty"`
 	// Project — название проекта, если поручение привязано к проекту.
-	Project string `json:"project,omitempty"`
+	Project   string `json:"project,omitempty"`
+	ProjectID int    `json:"projectId,omitempty"`
 }
 
 // AssignmentListItem — строка списка: поручение и действия, доступные этому пользователю

@@ -12,6 +12,8 @@ export interface JournalEntry {
   number?: string;
   title?: string;
   archived?: boolean;
+  projectId?: number; // запись о проекте (создан, изменён)
+  project?: string;
 }
 
 export interface JournalPage {

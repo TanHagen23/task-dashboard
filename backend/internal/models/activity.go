@@ -29,6 +29,8 @@ type ActivityRow struct {
 	Number       string
 	Title        string
 	Archived     bool
+	ProjectID    int // 0 — запись не о проекте
+	ProjectName  string
 }
 
 // ActivityView — строка журнала в ответе API.
@@ -43,6 +45,8 @@ type ActivityView struct {
 	Number       string         `json:"number,omitempty"`
 	Title        string         `json:"title,omitempty"`
 	Archived     bool           `json:"archived,omitempty"`
+	ProjectID    int            `json:"projectId,omitempty"`
+	ProjectName  string         `json:"project,omitempty"`
 }
 
 // ActivityPage — ответ GET /api/activity: одна страница журнала, всего записей по фильтру

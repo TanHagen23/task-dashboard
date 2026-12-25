@@ -34,7 +34,7 @@ export function setApiNoticeHandler(handler: (notice: ApiNotice) => void): void 
 }
 
 interface RequestOptions {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "PUT";
   body?: unknown; // объект уходит как JSON, FormData (сдача с файлом) как есть
   signal?: AbortSignal;
   /** Отказ сервера покажет сам вызывающий (фоновое обновление дашборда). Обрыв связи сообщается всегда. */

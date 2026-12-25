@@ -15,6 +15,12 @@ const (
 	// Архив: исполненное поручение убирается из списков и с дашборда, но не удаляется.
 	CommandArchive   Command = "archive"   // «В архив»
 	CommandUnarchive Command = "unarchive" // «Вернуть из архива»
+	// Проект у поручения: «Сменить проект» или снять его.
+	CommandProject Command = "project"
+	// Проекты: заводит и правит только помощник. Это не действия над поручением (в Available их нет),
+	// но роль и права описаны тут же, а список allowed у проекта строится из них.
+	CommandProjectCreate Command = "project_create"
+	CommandProjectEdit   Command = "project_edit"
 )
 
 // MaxProgress — до подтверждения начальником процент не больше 99.
@@ -29,7 +35,8 @@ func RoleMay(c Command, r Role) bool {
 		return r == RoleExecutor
 	case CommandApprove, CommandReturn:
 		return r == RoleChief
-	case CommandCreate, CommandPostpone, CommandArchive, CommandUnarchive:
+	case CommandCreate, CommandPostpone, CommandArchive, CommandUnarchive, CommandProject,
+		CommandProjectCreate, CommandProjectEdit:
 		return r == RoleAssistant
 	}
 	return false
@@ -52,6 +59,8 @@ func StatusAllows(c Command, s Status) bool {
 		return s != StatusDone
 	case CommandArchive, CommandUnarchive:
 		return s == StatusDone
+	case CommandProject:
+		return true // в любом статусе; архивное поручение не меняется (ArchiveAllows)
 	}
 	return false
 }
@@ -76,7 +85,7 @@ func NextStatus(c Command) (Status, bool) {
 
 var allCommands = []Command{
 	CommandAccept, CommandProgress, CommandSubmit, CommandApprove, CommandReturn, CommandPostpone,
-	CommandArchive, CommandUnarchive,
+	CommandArchive, CommandUnarchive, CommandProject,
 }
 
 // Available — команды, которые эта роль может выполнить над поручением прямо сейчас.

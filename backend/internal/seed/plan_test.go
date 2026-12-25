@@ -69,8 +69,14 @@ func TestPlanIsConsistent(t *testing.T) {
 			if pr.UpdatedAt.After(now) {
 				t.Errorf("проект %q обновлён в будущем", pr.Name)
 			}
-			if pr.Progress < 0 || pr.Progress > 100 || !slices.Contains([]string{"on_track", "delayed", "at_risk"}, pr.Status) {
+			if pr.Progress < 0 || pr.Progress > 100 || !domain.ValidProjectStatus(pr.Status) {
 				t.Errorf("проект %q: статус %q, процент %d", pr.Name, pr.Status, pr.Progress)
+			}
+			if pr.Dept < 0 || pr.Dept >= len(p.Departments) || pr.EndOn.Before(pr.StartOn) || pr.Description == "" {
+				t.Errorf("проект %q: отдел %d, даты %v — %v, описание %q", pr.Name, pr.Dept, pr.StartOn, pr.EndOn, pr.Description)
+			}
+			if pr.CreatedAt.After(pr.UpdatedAt) || pr.Events[0].Action != domain.ActionProjectCreated {
+				t.Errorf("проект %q: история начинается не с «создан» или создан позже обновления", pr.Name)
 			}
 		}
 	}
@@ -221,8 +227,10 @@ func TestPlanDashboardIsBalanced(t *testing.T) {
 		for _, pr := range p.Projects {
 			statuses[pr.Status] = true
 		}
-		if len(statuses) != 3 {
-			t.Errorf("у проектов должны быть все три статуса, есть %v", statuses)
+		for _, want := range []string{"on_track", "delayed", "at_risk"} {
+			if !statuses[want] {
+				t.Errorf("среди проектов нет статуса %s, есть %v", want, statuses)
+			}
 		}
 	}
 }

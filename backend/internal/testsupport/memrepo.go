@@ -18,8 +18,11 @@ import (
 	"taskdashboard/internal/models"
 )
 
+// Logged — запись журнала. Entity пуст у записей о поручении, "project" — у записей о проекте
+// (номера поручений и проектов независимы, поэтому одного EntityID мало).
 type Logged struct {
 	EntityID int
+	Entity   string
 	models.NewEvent
 }
 
@@ -57,7 +60,20 @@ func (m *MemRepo) Events(id int) []Logged {
 	defer m.mu.Unlock()
 	var out []Logged
 	for _, e := range m.Log {
-		if e.EntityID == id {
+		if e.EntityID == id && e.Entity == "" {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// ProjectEvents возвращает записи журнала проекта.
+func (m *MemRepo) ProjectEvents(id int) []Logged {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []Logged
+	for _, e := range m.Log {
+		if e.EntityID == id && e.Entity == "project" {
 			out = append(out, e)
 		}
 	}
@@ -75,7 +91,7 @@ func (m *MemRepo) Actions(id int) []string {
 func (m *MemRepo) withCounts(a models.Assignment) models.Assignment {
 	a.DeadlineChanges = 0
 	for _, e := range m.Log {
-		if e.EntityID == a.ID && e.Action == domain.ActionAssignmentDeadlineChanged {
+		if e.EntityID == a.ID && e.Entity == "" && e.Action == domain.ActionAssignmentDeadlineChanged {
 			a.DeadlineChanges++
 		}
 	}
@@ -207,6 +223,9 @@ func (m *MemRepo) Apply(_ context.Context, id int, decide func(models.Assignment
 			next.ArchivedBy = fmt.Sprintf("user-%d", *ch.ArchivedBy)
 		}
 	}
+	if ch.SetProject {
+		next.Project, next.ProjectID = m.projectLink(ch.ProjectID)
+	}
 	if err := checkConstraints(next); err != nil {
 		return err
 	}
@@ -244,6 +263,11 @@ func (m *MemRepo) Create(_ context.Context, year int, in models.NewAssignment) (
 	}
 	if in.DueOn.Before(in.GivenOn) {
 		return 0, errors.New("CHECK: срок раньше даты поручения")
+	}
+	if in.ProjectID != nil {
+		if a.Project, a.ProjectID = m.projectLink(in.ProjectID); a.ProjectID == 0 {
+			return 0, errors.New("FK: нет такого проекта")
+		}
 	}
 	m.Items[a.ID] = a
 	for _, e := range in.Events {
@@ -339,26 +363,154 @@ func (m *MemRepo) Departments(context.Context) ([]models.Department, error) {
 	return out, nil
 }
 
-// Projects — проекты с числом неархивных поручений, в порядке repository.Projects: риск, задержка, по плану.
+// projectLink — название и номер проекта для связи с поручением; («», 0), если проекта нет (nil или чужой номер).
+func (m *MemRepo) projectLink(id *int) (string, int) {
+	if id == nil {
+		return "", 0
+	}
+	for _, p := range m.ProjectsList {
+		if p.ID == *id {
+			return p.Name, p.ID
+		}
+	}
+	return "", 0
+}
+
+// Projects — проекты с числом неархивных поручений, в порядке repository.Projects: риск, задержка, по плану, завершённые.
 func (m *MemRepo) Projects(context.Context) ([]models.Project, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	return m.projects(), nil
+}
+
+// withDepartment подставляет название отдела по номеру (как JOIN в настоящем запросе).
+func (m *MemRepo) withDepartment(p models.Project) models.Project {
+	deps, _ := m.Departments(context.Background())
+	p.Department = ""
+	for _, d := range deps {
+		if d.ID == p.DepartmentID {
+			p.Department = d.Name
+		}
+	}
+	return p
+}
+
+func (m *MemRepo) projects() []models.Project {
 	out := slices.Clone(m.ProjectsList)
 	for i := range out {
+		out[i] = m.withDepartment(out[i])
 		for _, a := range m.Items {
 			if a.Project == out[i].Name && a.ArchivedAt == nil {
 				out[i].Assignments++
 			}
 		}
 	}
-	rank := map[string]int{"at_risk": 0, "delayed": 1, "on_track": 2}
+	rank := map[string]int{"at_risk": 0, "delayed": 1, "on_track": 2, "in_work": 2, "completed": 3}
 	slices.SortStableFunc(out, func(a, b models.Project) int {
 		if c := rank[a.Status] - rank[b.Status]; c != 0 {
 			return c
 		}
 		return strings.Compare(a.Name, b.Name)
 	})
+	return out
+}
+
+func (m *MemRepo) ProjectByID(_ context.Context, id int) (models.Project, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, p := range m.projects() {
+		if p.ID == id {
+			return p, nil
+		}
+	}
+	return models.Project{}, models.ErrNotFound
+}
+
+func (m *MemRepo) ProjectAssignments(_ context.Context, id int) ([]models.Assignment, error) {
+	p, err := m.ProjectByID(context.Background(), id)
+	if err != nil {
+		return nil, err
+	}
+	return m.filter(func(a models.Assignment) bool { return a.Project == p.Name && a.ArchivedAt == nil }), nil
+}
+
+func (m *MemRepo) ProjectHistory(_ context.Context, id int) ([]models.Event, error) {
+	var out []models.Event
+	for i, e := range m.ProjectEvents(id) {
+		out = append(out, models.Event{ID: i + 1, Action: e.Action, Actor: fmt.Sprintf("user-%d", e.ActorID), Details: e.Details, At: e.At})
+	}
 	return out, nil
+}
+
+// checkProject — те же CHECK и UNIQUE, что в таблице projects.
+func (m *MemRepo) checkProject(id int, d models.ProjectData) error {
+	switch {
+	case !domain.ValidProjectStatus(d.Status):
+		return errors.New("CHECK: статус проекта")
+	case d.Progress < 0 || d.Progress > 100:
+		return errors.New("CHECK: процент проекта вне 0..100")
+	case d.EndOn.Before(d.StartOn):
+		return errors.New("CHECK: окончание проекта раньше начала")
+	case strings.TrimSpace(d.Name) == "" || strings.TrimSpace(d.Partner) == "" ||
+		strings.TrimSpace(d.Contract) == "" || strings.TrimSpace(d.Stage) == "":
+		return errors.New("CHECK: пустое обязательное поле проекта")
+	}
+	for _, p := range m.ProjectsList {
+		if p.ID != id && p.Name == d.Name {
+			return models.ErrProjectNameTaken
+		}
+	}
+	return nil
+}
+
+func (m *MemRepo) CreateProject(_ context.Context, in models.NewProject) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err := m.checkProject(0, in.ProjectData); err != nil {
+		return 0, err
+	}
+	id := 1
+	for _, p := range m.ProjectsList {
+		id = max(id, p.ID+1)
+	}
+	m.ProjectsList = append(m.ProjectsList, applyProject(models.Project{ID: id, CreatedAt: in.At}, in.ProjectData, in.At))
+	m.Log = append(m.Log, Logged{EntityID: id, Entity: "project", NewEvent: in.Event})
+	return id, nil
+}
+
+func (m *MemRepo) UpdateProject(_ context.Context, id int, decide func(models.Project) (models.ProjectUpdate, error)) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i, p := range m.ProjectsList {
+		if p.ID != id {
+			continue
+		}
+		up, err := decide(m.withDepartment(p))
+		if err != nil {
+			return err
+		}
+		if m.FailApply != nil {
+			return m.FailApply
+		}
+		if err := m.checkProject(id, up.ProjectData); err != nil {
+			return err
+		}
+		m.ProjectsList[i] = applyProject(p, up.ProjectData, up.At)
+		for _, e := range up.Events {
+			m.Log = append(m.Log, Logged{EntityID: id, Entity: "project", NewEvent: e})
+		}
+		return nil
+	}
+	return models.ErrNotFound
+}
+
+// applyProject записывает поля формы в проект; название отдела подставляет Departments (по номеру).
+func applyProject(p models.Project, d models.ProjectData, at time.Time) models.Project {
+	start, end := d.StartOn, d.EndOn
+	p.Name, p.Partner, p.Contract, p.Stage = d.Name, d.Partner, d.Contract, d.Stage
+	p.DepartmentID, p.Status, p.Progress, p.Description = d.DepartmentID, d.Status, d.Progress, d.Description
+	p.StartOn, p.EndOn, p.UpdatedAt = &start, &end, at
+	return p
 }
 
 // Activity и CountActivity повторяют отбор настоящего запроса (repository/activity.go) по журналу в памяти.
@@ -380,10 +532,20 @@ func (m *MemRepo) activity(f models.ActivityFilter) []models.ActivityRow {
 	var out []models.ActivityRow
 	for i := len(m.Log) - 1; i >= 0; i-- { // новые сверху; при равном времени — позже добавленные
 		e := m.Log[i]
-		a := m.Items[e.EntityID]
+		var a models.Assignment
+		var pr models.Project
+		if e.Entity == "project" {
+			for _, p := range m.ProjectsList {
+				if p.ID == e.EntityID {
+					pr = p
+				}
+			}
+		} else {
+			a = m.Items[e.EntityID]
+		}
 		actor := fmt.Sprintf("user-%d", e.ActorID)
 		reason, _ := e.Details["reason"].(string)
-		text := strings.ReplaceAll(strings.ToLower(strings.Join([]string{a.Number, a.Title, actor, reason}, " ")), "ё", "е")
+		text := strings.ReplaceAll(strings.ToLower(strings.Join([]string{a.Number, a.Title, pr.Name, actor, reason}, " ")), "ё", "е")
 		switch {
 		case f.Action != "" && e.Action != f.Action,
 			f.AssigneeID != 0 && a.AssigneeID != f.AssigneeID,
@@ -395,6 +557,7 @@ func (m *MemRepo) activity(f models.ActivityFilter) []models.ActivityRow {
 		out = append(out, models.ActivityRow{
 			ID: int64(i + 1), At: e.At, Actor: actor, Action: e.Action, Details: e.Details,
 			AssignmentID: a.ID, Number: a.Number, Title: a.Title, Archived: a.ArchivedAt != nil,
+			ProjectID: pr.ID, ProjectName: pr.Name,
 		})
 	}
 	// сортировка по времени (новые сверху); порядок добавления сохраняется при равном времени

@@ -132,6 +132,9 @@ export const ru = {
     sending: "Отправка…",
     archive: "В архив",
     unarchive: "Вернуть из архива",
+    changeProject: "Сменить проект",
+    newProject: "Новый проект",
+    edit: "Изменить",
   },
 
   // Иконки в колонке «Действия»: подсказка (title) и подпись для скринридера с номером поручения
@@ -142,6 +145,7 @@ export const ru = {
     archive: "В архив",
     unarchive: "Вернуть из архива",
     accept: "Принято",
+    edit: "Изменить",
     label: "{action}: {number}",
   },
 
@@ -163,9 +167,9 @@ export const ru = {
   // Журнал действий (journal/JournalPage). Заголовок страницы — «Журнал действий», пункт меню — «Журнал».
   journal: {
     title: "Журнал действий",
-    subtitle: "Все события по поручениям, новые сверху. Журнал только для чтения.",
+    subtitle: "Все события по поручениям и проектам, новые сверху. Журнал только для чтения.",
     tableLabel: "Журнал действий",
-    searchPlaceholder: "Номер, суть, кто или причина",
+    searchPlaceholder: "Номер, суть, проект, кто или причина",
     filtersLabel: "Фильтры журнала",
     allActions: "Все действия",
     allExecutors: "Все ответственные",
@@ -177,9 +181,13 @@ export const ru = {
     when: "Дата и время",
     who: "Кто",
     action: "Действие",
-    assignment: "Поручение",
+    assignment: "Поручение или проект",
     details: "Подробности",
     archivedMark: "в архиве",
+    projectMark: "проект",
+    changed: "Изменено: {fields}",
+    noProject: "без проекта",
+    inProject: "в проекте «{project}»",
     reason: "Причина",
     file: "Файл",
     implicit: "при сдаче на проверку",
@@ -196,6 +204,9 @@ export const ru = {
     order_deadline_changed: "Срок перенесён",
     order_archived: "Перенесено в архив",
     order_unarchived: "Возвращено из архива",
+    order_project_changed: "Сменён проект поручения",
+    project_created: "Проект создан",
+    project_updated: "Проект изменён",
   },
 
   // Страница «Отделы» (departments/DepartmentsPage)
@@ -234,6 +245,15 @@ export const ru = {
   },
 
   dashboard: {
+    projects: {
+      title: "Проекты",
+      all: "Все проекты",
+      byStatus: "Проекты по статусам",
+      nearest: "Ближайшие по сроку окончания",
+      nearestEmpty: "Нет незавершённых проектов с датой окончания.",
+      others: "Ещё: в работе {inWork}, завершено {completed}",
+      tableLabel: "Ближайшие проекты",
+    },
     projectsCard: "Проекты",
     projectsCardNote: "активные",
     partnersCount: "компаний-партнёров",
@@ -280,6 +300,8 @@ export const ru = {
     givenBy: "Кто дал",
     due: "Срок",
     choose: "Выберите…",
+    project: "Проект (по желанию)",
+    noProject: "Без проекта",
   },
 
   // Карточка поручения
@@ -330,6 +352,9 @@ export const ru = {
     postponeDue: "Новый срок",
     postponeReason: "Причина переноса",
     postponeHint: "Срок не раньше сегодняшнего дня. Прежний срок и причина останутся в истории.",
+    project: "Проект",
+    projectNone: "Без проекта",
+    projectHint: "Проект можно сменить или снять. Изменение останется в истории поручения и в журнале.",
   },
 
   units: { kb: "КБ", mb: "МБ", bytes: "Б" },
@@ -346,6 +371,9 @@ export const ru = {
     order_deadline_changed: "Срок перенесён: {from} → {to}",
     order_archived: "Перенесено в архив",
     order_unarchived: "Возвращено из архива",
+    order_createdInProject: "Поручение создано в проекте «{project}»",
+    order_project_changed: "Проект: {from} → {to}",
+    order_noProject: "без проекта",
   },
 
   // Всплывающие уведомления (shared/toast). {n}, {date}, {name} подставляются.
@@ -362,6 +390,10 @@ export const ru = {
     postponed: "Срок перенесён на {date}",
     archived: "Поручение {number} перенесено в архив",
     unarchived: "Поручение {number} возвращено из архива",
+    projectCreated: "Проект «{name}» создан",
+    projectUpdated: "Проект «{name}» сохранён",
+    projectSet: "Поручение {number} привязано к проекту «{name}»",
+    projectCleared: "У поручения {number} снят проект",
     loggedIn: "Вы вошли как {name}",
     loggedOut: "Вы вышли из системы",
   },
@@ -369,7 +401,7 @@ export const ru = {
   // Тексты ошибок по кодам сервера
   apiError: {
     forbidden: "У вас нет прав на это действие.",
-    not_found: "Поручение не найдено.",
+    not_found: "Запись не найдена.",
     invalid_transition: "Это действие сейчас недоступно: статус поручения уже изменился. На экране актуальные данные.",
     accept_first: "Сначала нажмите «Принято».",
     archived: "Поручение в архиве. Сначала верните его из архива.",
@@ -391,6 +423,24 @@ export const ru = {
     given_by_invalid: "Выберите, кто дал поручение.",
     file_too_large: "Файл больше 10 МБ.",
     file_type_not_allowed: "Такой тип файла не принимается. Подойдут документы, таблицы, картинки и архивы.",
+    project_invalid: "Выберите проект из списка.",
+    project_same: "У поручения уже этот проект. На экране актуальные данные.",
+    project_name_required: "Укажите название проекта.",
+    project_name_too_long: "Название проекта слишком длинное: не больше 150 знаков.",
+    project_name_taken: "Проект с таким названием уже есть.",
+    project_partner_required: "Укажите компанию-партнёра.",
+    project_partner_too_long: "Название компании слишком длинное: не больше 150 знаков.",
+    project_contract_required: "Укажите номер договора.",
+    project_contract_too_long: "Номер договора слишком длинный: не больше 50 знаков.",
+    project_stage_required: "Укажите этап проекта.",
+    project_stage_too_long: "Название этапа слишком длинное: не больше 100 знаков.",
+    project_description_too_long: "Описание слишком длинное: не больше 1000 знаков.",
+    project_department_invalid: "Выберите ответственный отдел из списка.",
+    project_status_invalid: "Выберите статус проекта из списка.",
+    project_progress_invalid: "Прогресс проекта: целое число от 0 до 100.",
+    project_progress_out_of_range: "Прогресс проекта: целое число от 0 до 100.",
+    project_dates_order: "Дата окончания не может быть раньше даты начала.",
+    project_no_changes: "Ничего не изменилось: поля такие же, как были.",
     bad_filter: "Не удалось применить фильтр. Сбросьте его и попробуйте ещё раз.",
     file_content_mismatch: "Содержимое файла не совпадает с его расширением. Приложите настоящий документ, таблицу, картинку или архив.",
     bad_request: "Не удалось разобрать данные. Проверьте поля.",
@@ -413,12 +463,47 @@ export const ru = {
     status: "Статус",
     lastUpdate: "Обновлено",
     title: "Проекты",
-    subtitle: "Проекты с компаниями-партнёрами: этап, статус и процент исполнения.",
+    subtitle: "Проекты с компаниями-партнёрами: статус, процент исполнения и сроки.",
     tableLabel: "Список проектов",
     assignments: "Поручения",
     openAssignments: "Поручения проекта",
     noAssignments: "нет",
     partnerShort: "Партнёр",
+    department: "Ответственный отдел",
+    departmentShort: "Отдел",
+    startOn: "Начало",
+    endOn: "Окончание",
+    due: "Срок",
+    description: "Описание",
+    createdAt: "Создан",
+    noValue: "не указано",
+    back: "К списку проектов",
+    notFound: "Проект не найден.",
+    searchPlaceholder: "Название, партнёр или договор",
+    statusFilter: "Статус",
+    allStatuses: "Все статусы",
+    info: "Проект",
+    history: "История изменений",
+    historyEmpty: "Изменений пока нет.",
+    ordersTitle: "Поручения проекта",
+    ordersTable: "Поручения проекта",
+    // окно проекта (projects/ProjectForm)
+    createTitle: "Новый проект",
+    editTitle: "Изменить проект",
+    createSubmit: "Создать проект",
+    namePlaceholder: "Например, Связь в горных районах",
+    descriptionHint: "Кратко: что делается и зачем. До 1000 знаков.",
+    legacyHint: "У проекта не заполнены отдел и даты. Укажите их, и проект сохранится.",
+    progressHint: "Число от 0 до 100: процент вводится вручную, из поручений он не считается.",
+    chooseDepartment: "Выберите…",
+    // строки истории проекта
+    event: {
+      project_created: "Проект создан",
+      project_updated: "Проект изменён",
+      descriptionChanged: "Описание изменено",
+      change: "{field}: {from} → {to}",
+      changeTo: "{field}: {to}",
+    },
   },
 
   // Пустые списки и таблицы: заголовок, подсказка и, если помощнику есть что сделать, кнопка.
@@ -453,6 +538,11 @@ export const ru = {
     projects: {
       title: "Проектов пока нет",
       hint: "Здесь появятся проекты с компанией-партнёром, этапом и процентом исполнения.",
+      hintAssistant: "Заведите первый проект: компания-партнёр, отдел, сроки и статус. К нему можно привязывать поручения.",
+    },
+    projectOrders: {
+      title: "В проекте пока нет поручений",
+      hint: "Привяжите поручение к проекту в его карточке или выберите проект, когда создаёте новое поручение.",
     },
     dashboard: {
       title: "Поручений пока нет",
@@ -462,8 +552,10 @@ export const ru = {
 
   projectStatus: {
     on_track: "По плану",
+    in_work: "В работе",
     delayed: "Задержка",
     at_risk: "Риск",
+    completed: "Завершён",
   },
 };
 

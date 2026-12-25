@@ -68,6 +68,16 @@
   --tone: var(--status-new);
 }
 
+/* действия с проектами: создан и изменён — цветом «по плану», смена проекта у поручения — как перенос срока */
+.journal-action-project_created,
+.journal-action-project_updated {
+  --tone: var(--status-done);
+}
+
+.journal-action-order_project_changed {
+  --tone: var(--status-review);
+}
+
 /* подробности не длиннее двух строк: строка таблицы не растёт, полный текст — в подсказке */
 .data-table .col-details .cell-stack > small {
   display: -webkit-box;

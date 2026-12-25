@@ -1,5 +1,7 @@
 import { Link } from "react-router";
 import { t, tryT } from "../i18n";
+import { changedFields } from "../projects/changes";
+import type { ProjectChange } from "../projects/types";
 import { formatDate, formatDateTime } from "../shared/format";
 import { Page } from "../shared/layout/Page";
 import { DataTable, type Column } from "../shared/ui/DataTable";
@@ -12,6 +14,10 @@ import { useJournalParams } from "./useJournalParams";
 import "./journal.css";
 
 const detailPath = (e: JournalEntry) => `/assignments/${e.assignmentId}`;
+const projectPath = (e: JournalEntry) => `/projects/${e.projectId}`;
+const rowPath = (e: JournalEntry) => (e.assignmentId ? detailPath(e) : e.projectId ? projectPath(e) : undefined);
+
+const projectName = (v: unknown) => (typeof v === "string" && v ? `«${v}»` : t("journal.noProject"));
 
 /** Подробности события одной строкой: прогресс, срок, причина, файл. */
 export function entryDetails(e: JournalEntry): { text?: string; reason?: string } {
@@ -27,6 +33,14 @@ export function entryDetails(e: JournalEntry): { text?: string; reason?: string 
       return { text: typeof d.file === "string" ? `${t("journal.file")}: ${d.file}` : undefined };
     case "order_accepted":
       return { text: d.implicit ? t("journal.implicit") : undefined };
+    case "order_created":
+      return { text: typeof d.project === "string" && d.project ? t("journal.inProject", { project: d.project }) : undefined };
+    case "order_project_changed":
+      return { text: `${projectName(d.from)} → ${projectName(d.to)}` };
+    case "project_updated": {
+      const changes = Array.isArray(d.changes) ? (d.changes as ProjectChange[]) : [];
+      return { text: changes.length ? t("journal.changed", { fields: changedFields(changes) }) : undefined };
+    }
   }
   return {};
 }
@@ -65,6 +79,13 @@ function columns(): Column<JournalEntry>[] {
               <span className="journal-number">{e.number}</span> {e.title}
             </Link>
             {e.archived && <small className="muted">{t("journal.archivedMark")}</small>}
+          </>
+        ) : e.projectId ? (
+          <>
+            <Link className="cell-title" to={projectPath(e)}>
+              {e.project}
+            </Link>
+            <small className="muted">{t("journal.projectMark")}</small>
           </>
         ) : (
           "—"
@@ -150,7 +171,7 @@ export function JournalPage() {
             label={t("journal.tableLabel")}
             rows={state.data.items}
             rowKey={(e) => e.id}
-            rowHref={(e) => (e.assignmentId ? detailPath(e) : undefined)}
+            rowHref={rowPath}
             empty={empty}
             columns={columns()}
           />

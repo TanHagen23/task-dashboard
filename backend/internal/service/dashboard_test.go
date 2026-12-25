@@ -15,11 +15,14 @@ import (
 )
 
 type stubRepo struct {
-	list []models.Assignment
-	err  error
+	list     []models.Assignment
+	projects []models.Project
+	err      error
 }
 
 func (s stubRepo) All(context.Context) ([]models.Assignment, error) { return s.list, s.err }
+
+func (s stubRepo) Projects(context.Context) ([]models.Project, error) { return s.projects, s.err }
 
 func TestDashboard(t *testing.T) {
 	// 20:00 UTC 16 декабря — в Душанбе уже 17 декабря

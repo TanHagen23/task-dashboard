@@ -68,6 +68,14 @@ type AssignmentOptions struct {
 	Today     string   `json:"today"` // ГГГГ-ММ-ДД, «сегодня» по Душанбе: раньше срок ставить нельзя
 	Executors []Person `json:"executors"`
 	Chiefs    []Person `json:"chiefs"`
+	// Projects — проекты для необязательного поля «Проект».
+	Projects []ProjectChoice `json:"projects"`
+}
+
+// ProjectChoice — проект в списке выбора.
+type ProjectChoice struct {
+	ID   int    `json:"id"`
+	Name string `json:"name"`
 }
 
 // --- запись ---
@@ -105,6 +113,9 @@ type Change struct {
 	ArchivedAt *time.Time
 	ArchivedBy *int
 	Unarchive  bool
+	// Проект: SetProject говорит, что связь меняется; ProjectID nil — снять проект.
+	SetProject bool
+	ProjectID  *int
 	Submission *NewSubmission
 	Events     []NewEvent
 	At         time.Time // updated_at
@@ -117,6 +128,7 @@ type NewAssignment struct {
 	AssigneeID int
 	GivenOn    time.Time
 	DueOn      time.Time
+	ProjectID  *int       // необязательно: сразу привязать к проекту
 	Events     []NewEvent // сразу после вставки; EntityID подставит репозиторий
 	At         time.Time
 }

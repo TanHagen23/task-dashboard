@@ -24,13 +24,20 @@ function Fields({ options, onDone, onCancel }: { options: AssignmentOptions; onD
   // Начальник Службы один: подставляем его, если выбор из одного
   const [givenById, setGivenById] = useState(options.chiefs.length === 1 ? String(options.chiefs[0].id) : "");
   const [dueOn, setDueOn] = useState("");
+  const [projectId, setProjectId] = useState(""); // необязательно
 
   return (
     <ModalForm
       submitLabel={t("action.create")}
       success={t("toast.created")}
       onSubmit={() =>
-        createAssignment({ title, assigneeId: Number(assigneeId), givenById: Number(givenById), dueOn })
+        createAssignment({
+          title,
+          assigneeId: Number(assigneeId),
+          givenById: Number(givenById),
+          dueOn,
+          projectId: projectId ? Number(projectId) : null,
+        })
       }
       onDone={onDone}
       onCancel={onCancel}
@@ -67,6 +74,20 @@ function Fields({ options, onDone, onCancel }: { options: AssignmentOptions; onD
         {t("newAssignment.due")}
         <input type="date" min={options.today} value={dueOn} onChange={(e) => setDueOn(e.target.value)} aria-required="true" />
       </label>
+      {/* проектов может не быть вовсе: тогда поля нет */}
+      {options.projects.length > 0 && (
+        <label className="field">
+          {t("newAssignment.project")}
+          <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+            <option value="">{t("newAssignment.noProject")}</option>
+            {options.projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
     </ModalForm>
   );
 }

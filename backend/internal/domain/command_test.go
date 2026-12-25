@@ -69,7 +69,7 @@ func TestNextStatus(t *testing.T) {
 			}
 		}
 	}
-	for _, c := range []Command{CommandProgress, CommandPostpone, CommandCreate, CommandArchive, CommandUnarchive} {
+	for _, c := range []Command{CommandProgress, CommandPostpone, CommandCreate, CommandArchive, CommandUnarchive, CommandProject, CommandProjectCreate, CommandProjectEdit} {
 		if _, ok := NextStatus(c); ok {
 			t.Errorf("%s не меняет статус", c)
 		}
@@ -94,8 +94,8 @@ func TestAvailable(t *testing.T) {
 		{"начальник, на проверке", RoleChief, false, StatusInReview, false, []Command{CommandApprove, CommandReturn}},
 		{"начальник, в работе", RoleChief, false, StatusInProgress, false, []Command{}},
 		{"начальник, в архиве", RoleChief, false, StatusDone, true, []Command{}},
-		{"помощник, в работе", RoleAssistant, false, StatusInProgress, false, []Command{CommandPostpone}},
-		{"помощник, исполнено", RoleAssistant, false, StatusDone, false, []Command{CommandArchive}},
+		{"помощник, в работе", RoleAssistant, false, StatusInProgress, false, []Command{CommandPostpone, CommandProject}},
+		{"помощник, исполнено", RoleAssistant, false, StatusDone, false, []Command{CommandArchive, CommandProject}},
 		{"помощник, в архиве", RoleAssistant, false, StatusDone, true, []Command{CommandUnarchive}},
 	}
 	for _, c := range cases {
