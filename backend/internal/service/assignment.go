@@ -135,6 +135,7 @@ func viewOf(a models.Assignment, today time.Time) models.AssignmentView {
 		DeadlineChanges: a.DeadlineChanges,
 		Evidence:        a.Evidence,
 		ArchivedAt:      stamp(a.ArchivedAt),
+		Project:         a.Project,
 	}
 }
 

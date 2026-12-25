@@ -1,0 +1,103 @@
+/* Состояния: загрузка, ошибка, пусто. Цвета и отступы — из theme.css. */
+
+.state {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-8) var(--space-4);
+  text-align: center;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+.state h2 {
+  font-size: 16px;
+}
+
+.state p {
+  margin: 0;
+}
+
+.state-hint {
+  max-width: var(--state-text-width);
+  color: var(--text-muted);
+}
+
+.state-action {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.state-action .button {
+  width: auto;
+}
+
+/* внутри ячейки таблицы: без своей рамки и фона */
+.state-inline {
+  background: none;
+  border: 0;
+  padding: var(--space-6) var(--space-2);
+}
+
+.state-icon {
+  display: grid;
+  place-items: center;
+  width: var(--state-icon-size);
+  height: var(--state-icon-size);
+  border-radius: 50%;
+  color: var(--text-muted);
+  background: color-mix(in srgb, var(--text-muted) 14%, transparent);
+}
+
+.state-icon .icon {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+.state-error .state-icon {
+  color: var(--status-overdue);
+  background: color-mix(in srgb, var(--status-overdue) 16%, transparent);
+}
+
+/* загрузка: кольцо и подпись в одну строку */
+.state-loading {
+  grid-auto-flow: column;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-4);
+}
+
+.spinner {
+  width: var(--spinner-size);
+  height: var(--spinner-size);
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .spinner {
+    animation: spin 0.9s linear infinite;
+  }
+
+  /* быстрый ответ не должен мигать рамкой: показываем, если ждать дольше 200 мс */
+  .state-loading {
+    animation: state-appear 0.2s ease 0.2s backwards;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes state-appear {
+  from {
+    opacity: 0;
+  }
+}

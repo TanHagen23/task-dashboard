@@ -56,30 +56,29 @@ func run(cmd string) error {
 
 	switch cmd {
 	case "migrate":
-		applied, err := migrate.Up(ctx, pool, migrations.FS)
-		if err != nil {
-			return err
-		}
-		if len(applied) == 0 {
-			log.Print("миграции уже применены")
-		}
-		for _, v := range applied {
-			log.Printf("применена %s", v)
-		}
-		return nil
+		return migrate.Auto(ctx, pool, migrations.FS, log.Printf)
 
 	case "seed":
 		res, err := seed.Run(ctx, pool, clock.System{}, cfg.SeedPassword)
 		if err != nil {
 			return err
 		}
-		log.Printf("сид: отделов +%d, пользователей +%d, поручений +%d (уже были: %d), событий +%d",
-			res.Departments, res.Users, res.Assignments, res.SkippedAssignments, res.Events)
+		if res.ForeignAssignments > 0 {
+			log.Printf("ВНИМАНИЕ: в базе уже есть поручения (%d), а демо-набора среди них нет. "+
+				"Поручения и проекты не добавлены, чтобы не смешивать данные. Для демо заведите новую базу.",
+				res.ForeignAssignments)
+		}
+		log.Printf("сид: отделов +%d, пользователей +%d, проектов +%d, поручений +%d (уже были: %d), событий +%d",
+			res.Departments, res.Users, res.Projects, res.Assignments, res.SkippedAssignments, res.Events)
 		return nil
 
 	case "serve":
 		if err := cfg.ValidateServe(); err != nil {
 			return err
+		}
+		// перед стартом доводим схему до актуальной; при ошибке сервер не запускается. Сид сам не запускается.
+		if err := migrate.Auto(ctx, pool, migrations.FS, log.Printf); err != nil {
+			return fmt.Errorf("запуск остановлен: %w", err)
 		}
 		authSvc, err := service.NewAuthService(repository.NewUserRepository(pool), cfg.JWTSecret, sessionTTL, clock.System{})
 		if err != nil {
@@ -104,6 +103,7 @@ func run(cmd string) error {
 			Dashboard:   handler.NewDashboardHandler(dashboardSvc),
 			Journal:     handler.NewJournalHandler(service.NewJournalService(assignmentRepo, clock.System{})),
 			Departments: handler.NewDepartmentHandler(service.NewDepartmentService(assignmentRepo, clock.System{})),
+			Projects:    handler.NewProjectHandler(service.NewProjectService(assignmentRepo, clock.System{})),
 			Notifications: handler.NewNotificationHandler(
 				service.NewNotificationService(assignmentRepo, clock.System{})),
 		}

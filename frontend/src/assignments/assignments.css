@@ -163,14 +163,6 @@
   color: var(--accent);
 }
 
-.table-empty {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-3);
-}
-
 /* строки-карточки: полоса «новое» и отдел/срок со своей подписью */
 @container data-table (max-width: 760px) {
   .data-table .cell-stack {

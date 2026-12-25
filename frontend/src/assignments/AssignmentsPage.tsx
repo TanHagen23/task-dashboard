@@ -7,8 +7,9 @@ import { DataTable } from "../shared/ui/DataTable";
 import { ListToolbar } from "../shared/ui/ListToolbar";
 import { Loaded } from "../shared/ui/Loaded";
 import { Modal } from "../shared/ui/Modal";
+import { EmptyState, NoMatchState } from "../shared/ui/State";
 import { PostponeForm } from "./AssignmentActions";
-import { assignmentColumns, departmentsOf, matches, RowActions, useListParams } from "./AssignmentList";
+import { assignmentColumns, departmentsOf, matches, projectsOf, RowActions, useListParams } from "./AssignmentList";
 import { NewAssignmentForm } from "./NewAssignmentForm";
 import type { AssignmentListItem } from "./types";
 
@@ -46,31 +47,31 @@ export function AssignmentsPage() {
       <Loaded query={active}>
         {({ items }) => {
           const archived = archive.status === "ready" ? archive.data.items : [];
-          const fits = (list: AssignmentListItem[]) => list.filter((a) => matches(a, view.query, view.department));
+          const fits = (list: AssignmentListItem[]) => list.filter((a) => matches(a, view.query, view.department, view.project));
           const all = fits(items);
           const review = all.filter((a) => a.status === "in_review");
           const inArchive = fits(archived);
           const rows = view.tab === "review" ? review : view.tab === "archive" ? inArchive : all;
-          const filtered = Boolean(view.query || view.department);
+          const filtered = Boolean(view.query || view.department || view.project);
           // отдел из адреса остаётся в списке и тогда, когда у него нет поручений (переход со страницы «Отделы»)
           const known = departmentsOf([items, archived]);
           const departments = view.department && !known.includes(view.department) ? [...known, view.department] : known;
+          const knownProjects = projectsOf([items, archived]);
+          const projects = view.project && !knownProjects.includes(view.project) ? [...knownProjects, view.project] : knownProjects;
 
-          const emptyText =
-            view.tab === "review"
-              ? t("assignmentsPage.reviewEmpty")
-              : view.tab === "archive"
-                ? t("assignmentsPage.archiveEmpty")
-                : t("assignment.empty");
           const empty = filtered ? (
-            <span className="table-empty">
-              {t("list.notFound")}
-              <button type="button" className="button" onClick={view.reset}>
-                {t("list.reset")}
-              </button>
-            </span>
+            <NoMatchState onReset={view.reset} />
+          ) : view.tab === "review" ? (
+            <EmptyState inline title={t("emptyState.review.title")} hint={t("emptyState.review.hint")} />
+          ) : view.tab === "archive" ? (
+            <EmptyState inline icon="archive" title={t("emptyState.archive.title")} hint={t("emptyState.archive.hint")} />
           ) : (
-            emptyText
+            <EmptyState
+              inline
+              title={t("emptyState.assignments.title")}
+              hint={role === "assistant" ? t("emptyState.assignments.hintAssistant") : t("emptyState.assignments.hint")}
+              action={newButton}
+            />
           );
 
           return (
@@ -98,6 +99,18 @@ export function AssignmentsPage() {
                     options: [{ value: "", label: t("list.allDepartments") }, ...departments.map((d) => ({ value: d, label: d }))],
                     onChange: view.setDepartment,
                   },
+                  // фильтр по проекту нужен, только когда есть хоть один проект
+                  ...(projects.length > 0
+                    ? [
+                        {
+                          id: "project",
+                          label: t("assignment.project"),
+                          value: view.project,
+                          options: [{ value: "", label: t("list.allProjects") }, ...projects.map((p) => ({ value: p, label: p }))],
+                          onChange: view.setProject,
+                        },
+                      ]
+                    : []),
                 ]}
               />
               {view.tab === "archive" && archive.status !== "ready" ? (

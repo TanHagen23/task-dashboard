@@ -3,17 +3,17 @@ import { Count } from "../shared/ui/Count";
 import type { Dashboard } from "./types";
 
 export function StatCards({ data }: { data: Dashboard }) {
-  const { segments, inReviewOverdue, total } = data;
+  const { segments, inProgress, inProgressOverdue, inReviewOverdue, total } = data;
   return (
     <section className="stats">
-      <div className="card stat" data-testid="stat-in_progress">
+      <div className="card stat" data-testid="stat-in_progress" title={t("dashboard.inProgressHint")}>
         <h2 className="stat-label">{t("status.in_progress")}</h2>
         <p className="stat-row">
           <span className="stat-value">
-            <Count value={segments.in_progress} />
+            <Count value={inProgress} />
           </span>
-          <span className={segments.overdue > 0 ? "stat-alert" : "muted"}>
-            <Count value={segments.overdue} /> {t("dashboard.overdueCount")}
+          <span className={inProgressOverdue > 0 ? "stat-alert" : "muted"}>
+            {t("dashboard.inProgressOverdue")} <Count value={inProgressOverdue} />
           </span>
         </p>
       </div>

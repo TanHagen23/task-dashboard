@@ -5,6 +5,7 @@ import { Page } from "../shared/layout/Page";
 import { Count } from "../shared/ui/Count";
 import { DataTable, type Column } from "../shared/ui/DataTable";
 import { Loaded } from "../shared/ui/Loaded";
+import { EmptyState } from "../shared/ui/State";
 import type { DepartmentStats } from "./types";
 import "./departments.css";
 
@@ -86,7 +87,7 @@ export function DepartmentsPage() {
             rows={items}
             rowKey={(d) => d.id}
             rowHref={listPath}
-            empty={t("departments.empty")}
+            empty={<EmptyState inline title={t("emptyState.departments.title")} hint={t("emptyState.departments.hint")} />}
             columns={columns(Math.max(...items.map((d) => d.total), 1))}
           />
         )}

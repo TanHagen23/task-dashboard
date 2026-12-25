@@ -189,6 +189,8 @@ a.button {
 .center-screen {
   min-height: 100vh;
   display: grid;
+  /* одна колонка фиксированной ширины (на телефоне — по ширине экрана): вход и «не найдено» совпадают */
+  grid-template-columns: minmax(0, var(--center-width));
   place-content: center;
   justify-items: center;
   gap: var(--space-4);
@@ -196,8 +198,23 @@ a.button {
   text-align: center;
 }
 
+.center-brand {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.center-brand p {
+  margin: 0;
+}
+
+/* колонка одной ширины для карточки входа, «не найдено» и ошибки сервера */
+.center-body {
+  width: 100%;
+  display: grid;
+  text-align: left;
+}
+
 .login-card {
-  width: min(380px, calc(100vw - 2 * var(--space-4)));
   display: grid;
   gap: var(--space-4);
   text-align: left;
@@ -600,16 +617,6 @@ html {
 }
 
 .page-body > p {
-  margin: 0;
-}
-
-.state-card {
-  display: grid;
-  gap: var(--space-3);
-  justify-items: start;
-}
-
-.state-card p {
   margin: 0;
 }
 

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -31,9 +32,11 @@ type MemRepo struct {
 	ChiefsOf    []models.Person
 	// EmptyDepartments — отделы без начальника (для страницы «Отделы»)
 	EmptyDepartments []string
-	FailApply        error // если задано, Apply отказывает после решения сервиса (как сбой БД)
-	nextID           int
-	nextSub          int
+	// ProjectsList — проекты; число поручений берётся из Items (по названию проекта, без архивных)
+	ProjectsList []models.Project
+	FailApply    error // если задано, Apply отказывает после решения сервиса (как сбой БД)
+	nextID       int
+	nextSub      int
 }
 
 func NewMemRepo() *MemRepo {
@@ -333,6 +336,28 @@ func (m *MemRepo) Departments(context.Context) ([]models.Department, error) {
 	for i, name := range m.EmptyDepartments {
 		out = append(out, models.Department{ID: 100 + i, Name: name})
 	}
+	return out, nil
+}
+
+// Projects — проекты с числом неархивных поручений, в порядке repository.Projects: риск, задержка, по плану.
+func (m *MemRepo) Projects(context.Context) ([]models.Project, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := slices.Clone(m.ProjectsList)
+	for i := range out {
+		for _, a := range m.Items {
+			if a.Project == out[i].Name && a.ArchivedAt == nil {
+				out[i].Assignments++
+			}
+		}
+	}
+	rank := map[string]int{"at_risk": 0, "delayed": 1, "on_track": 2}
+	slices.SortStableFunc(out, func(a, b models.Project) int {
+		if c := rank[a.Status] - rank[b.Status]; c != 0 {
+			return c
+		}
+		return strings.Compare(a.Name, b.Name)
+	})
 	return out, nil
 }
 

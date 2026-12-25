@@ -8,6 +8,7 @@ import { useToast } from "../shared/toast/useToast";
 import { DataTable } from "../shared/ui/DataTable";
 import { ListToolbar } from "../shared/ui/ListToolbar";
 import { Loaded } from "../shared/ui/Loaded";
+import { EmptyState, NoMatchState } from "../shared/ui/State";
 import { Page } from "../shared/layout/Page";
 import { acceptAssignment } from "./api";
 import { assignmentColumns, matches, RowActions, useListParams } from "./AssignmentList";
@@ -26,7 +27,7 @@ export function MyAssignmentsPage() {
   return (
     <Page
       title={t("myAssignments.title")}
-      subtitle={department ? `${t("myAssignments.responsible")}: ${department}` : undefined}
+      subtitle={department ? `${t("myAssignments.department")}: ${department}` : undefined}
     >
       <Loaded query={list}>
         {({ items }) => {
@@ -34,16 +35,11 @@ export function MyAssignmentsPage() {
           const review = all.filter((a) => a.status === "in_review");
           const rows = view.tab === "review" ? review : all;
           const empty = view.query ? (
-            <span className="table-empty">
-              {t("list.notFound")}
-              <button type="button" className="button" onClick={view.reset}>
-                {t("list.reset")}
-              </button>
-            </span>
+            <NoMatchState onReset={view.reset} />
           ) : view.tab === "review" ? (
-            t("assignmentsPage.reviewEmpty")
+            <EmptyState inline title={t("emptyState.myReview.title")} hint={t("emptyState.myReview.hint")} />
           ) : (
-            t("assignment.empty")
+            <EmptyState inline title={t("emptyState.myAssignments.title")} hint={t("emptyState.myAssignments.hint")} />
           );
           return (
             <>

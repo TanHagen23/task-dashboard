@@ -1,24 +1,25 @@
 import type { ReactNode } from "react";
 import { Link, Navigate, useLocation } from "react-router";
 import { t } from "../i18n";
+import { CenterScreen } from "../shared/layout/CenterScreen";
+import { ErrorState, LoadingState, NoticeState } from "../shared/ui/State";
 import { useAuth, useUser } from "./AuthContext";
 import { homePath, type Role } from "./roles";
 
 export function SessionGate({ children }: { children: ReactNode }) {
   const { state, reload } = useAuth();
   if (state.status === "loading") {
-    return <div className="center-screen muted">{t("common.loading")}</div>;
+    return (
+      <CenterScreen>
+        <LoadingState />
+      </CenterScreen>
+    );
   }
   if (state.status === "unavailable") {
     return (
-      <div className="center-screen">
-        <p className="alert" role="alert">
-          {t("common.serverUnavailable")}
-        </p>
-        <button type="button" className="button" onClick={reload}>
-          {t("common.retry")}
-        </button>
-      </div>
+      <CenterScreen>
+        <ErrorState title={t("common.serverUnavailable")} hint={t("common.serverUnavailableHint")} onRetry={reload} />
+      </CenterScreen>
     );
   }
   return children;
@@ -37,12 +38,16 @@ export function RequireRole({ roles, children }: { roles: readonly Role[]; child
   const user = useUser();
   if (!roles.includes(user.role)) {
     return (
-      <div className="card state-card" role="alert">
-        <h2>{t("access.denied")}</h2>
-        <Link className="button" to={homePath(user.role)}>
-          {t("access.goHome")}
-        </Link>
-      </div>
+      <NoticeState
+        icon="lock"
+        title={t("access.denied")}
+        hint={t("access.deniedHint")}
+        action={
+          <Link className="button" to={homePath(user.role)}>
+            {t("access.goHome")}
+          </Link>
+        }
+      />
     );
   }
   return children;

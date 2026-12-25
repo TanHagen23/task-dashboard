@@ -6,3 +6,5 @@ bin/
 node_modules/
 frontend/dist/
 uploads/
+
+*.tsbuildinfo

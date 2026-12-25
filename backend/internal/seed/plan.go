@@ -1,9 +1,11 @@
 // Package seed создаёт вымышленные демо-данные по теме связи.
 // Все даты считаются от дня запуска, поэтому в любой день демо есть и просроченные, и свежие поручения.
+// Набор рассчитан на новую пустую базу (см. Run).
 package seed
 
 import (
 	"fmt"
+	"sort"
 	"time"
 
 	"taskdashboard/internal/clock"
@@ -35,13 +37,23 @@ type SubmissionPlan struct {
 	At   time.Time
 }
 
+// ProjectPlan — проект. Статус и процент вводятся вручную, как в самом приложении.
+type ProjectPlan struct {
+	Name, Partner, Contract, Stage string
+	Status                         string // on_track | delayed | at_risk
+	Progress                       int
+	UpdatedAt                      time.Time
+}
+
 type AssignmentPlan struct {
 	Number, Title                        string
 	Dept                                 int
+	Project                              int // индекс в Plan.Projects, -1 — без проекта
 	Status                               domain.Status
 	Progress                             int
 	GivenOn, DueOn                       time.Time
 	AcceptedAt, SubmittedAt, CompletedAt *time.Time
+	ArchivedAt                           *time.Time // только у исполненных; архивирует помощник
 	Submissions                          []SubmissionPlan
 	Events                               []EventPlan
 }
@@ -49,6 +61,7 @@ type AssignmentPlan struct {
 type Plan struct {
 	Departments []string
 	Users       []UserPlan
+	Projects    []ProjectPlan
 	Assignments []AssignmentPlan
 }
 
@@ -73,148 +86,229 @@ var users = []UserPlan{
 	{"head_digital", "Умеда Шарипова", "executor", 5},
 }
 
-var submitNotes = []string{
-	"Работа выполнена. Акт приёмки и фотографии лежат в общей папке.",
-	"Отчёт подготовлен, таблицы и выводы находятся в общем документе.",
-	"Результаты проверки зафиксированы, список замечаний устранён.",
+// projectSpec — проект; updatedAgo — сколько дней назад его последний раз обновляли.
+type projectSpec struct {
+	name, partner, contract, stage, status string
+	progress, updatedAgo                   int
 }
 
-var returnReasons = []string{
-	"Нужен подписанный акт, доказательств недостаточно.",
-	"Цифры не совпадают с отчётом, пожалуйста, перепроверьте.",
+// Компании и договоры вымышленные.
+var projectSpecs = []projectSpec{
+	{"Модернизация магистральной сети", "ООО «Сигнал-Строй»", "Д-2026/014", "Монтаж оборудования", "on_track", 68, 2},
+	{"Связь в горных районах", "ООО «Высота-Связь»", "Д-2026/021", "Строительство вышек", "at_risk", 32, 5},
+	{"Единый центр обращений", "АО «Контакт-Сервис»", "Д-2026/009", "Опытная эксплуатация", "on_track", 84, 1},
+	{"Резервное электропитание узлов связи", "ООО «ЭнергоУзел»", "Д-2026/017", "Поставка оборудования", "delayed", 46, 3},
+	{"Обновление сайта и онлайн-обращения", "ООО «Веб-Студия Линия»", "Д-2026/025", "Разработка", "delayed", 55, 4},
 }
 
-var postponeReasons = []string{
-	"Задержка поставки необходимых материалов.",
-	"Согласование с компанией-партнёром затянулось.",
+// story собирает историю одного поручения. Дни — от сегодняшнего (отрицательные — в прошлом),
+// час — по Душанбе. Статус и процент выводятся из событий, поэтому история и поручение не расходятся.
+type story struct {
+	a        *AssignmentPlan
+	today    time.Time
+	now      time.Time
+	progress int
 }
 
-// assignmentSpec — описание поручения в днях от сегодняшнего дня (T).
+func (s *story) at(day, hour int) time.Time {
+	t := clock.At(clock.AddDays(s.today, day), hour)
+	if t.After(s.now) {
+		return s.now // в день запуска событие не может быть «из будущего»
+	}
+	return t
+}
+
+func (s *story) ev(actor Actor, action string, day, hour int, details map[string]any) time.Time {
+	if details == nil {
+		details = map[string]any{}
+	}
+	t := s.at(day, hour)
+	s.a.Events = append(s.a.Events, EventPlan{actor, action, t, details})
+	return t
+}
+
+func (s *story) created(day, hour int) {
+	s.ev(ActorAssistant, domain.ActionAssignmentCreated, day, hour, nil)
+}
+
+func (s *story) accepted(day, hour int) {
+	t := s.ev(ActorAssignee, domain.ActionAssignmentAccepted, day, hour, nil)
+	if s.a.AcceptedAt == nil {
+		s.a.AcceptedAt = &t
+	}
+	s.a.Status = domain.StatusInProgress
+}
+
+func (s *story) progressTo(day, hour, to int) {
+	s.ev(ActorAssignee, domain.ActionAssignmentProgressChanged, day, hour, map[string]any{"from": s.progress, "to": to})
+	s.progress = to
+}
+
+func (s *story) submitted(day, hour int, note string) {
+	t := s.ev(ActorAssignee, domain.ActionAssignmentSubmitted, day, hour, nil)
+	s.a.Submissions = append(s.a.Submissions, SubmissionPlan{Note: note, At: t})
+	s.a.SubmittedAt = &t
+	s.a.Status = domain.StatusInReview
+}
+
+func (s *story) returned(day, hour int, reason string) {
+	s.ev(ActorChief, domain.ActionAssignmentReturned, day, hour, map[string]any{"reason": reason})
+	s.a.Status = domain.StatusInProgress
+}
+
+func (s *story) approved(day, hour int) {
+	t := s.ev(ActorChief, domain.ActionAssignmentApproved, day, hour, nil)
+	s.a.CompletedAt = &t
+	s.a.Status = domain.StatusDone
+	s.progress = 100
+}
+
+// postponed: срок был origDue дней от сегодня, помощник перенёс его на текущий срок поручения.
+func (s *story) postponed(day, hour, origDue int, reason string) {
+	s.ev(ActorAssistant, domain.ActionAssignmentDeadlineChanged, day, hour, map[string]any{
+		"from":   clock.AddDays(s.today, origDue).Format(time.DateOnly),
+		"to":     s.a.DueOn.Format(time.DateOnly),
+		"reason": reason,
+	})
+}
+
+func (s *story) archived(day, hour int) {
+	t := s.ev(ActorAssistant, domain.ActionAssignmentArchived, day, hour, nil)
+	s.a.ArchivedAt = &t
+}
+
+// assignmentSpec — поручение: отдел, проект (-1 — без), даты в днях от сегодня и сценарий истории.
 type assignmentSpec struct {
-	dept      int
-	title     string
-	status    domain.Status
-	progress  int
-	givenAgo  int  // выдано T-givenAgo
-	dueIn     int  // срок T+dueIn (отрицательное — срок уже прошёл)
-	submitAgo int  // для in_review/done: последняя сдача T-submitAgo
-	returned  bool // до последней сдачи работу уже возвращали на доработку
-	postponed bool // срок переносили (был на неделю раньше)
+	dept, project   int
+	title           string
+	givenAgo, dueIn int
+	script          func(s *story)
 }
 
-const (
-	new_ = domain.StatusNew
-	inp  = domain.StatusInProgress
-	rev  = domain.StatusInReview
-	done = domain.StatusDone
-)
-
-var specs = []assignmentSpec{
-	// Отдел обслуживания сетей
-	{0, "Профилактическое обслуживание опор базовых станций", inp, 60, 12, 9, 0, false, false},
-	{0, "Замена волоконно-оптических кабелей на магистральной линии", inp, 35, 20, -3, 0, false, true},
-	{0, "Проверка резервного электропитания на узлах связи", done, 100, 30, -10, 12, false, false},
-	{0, "Подготовка плана ремонта кабельных линий на 2027 год", new_, 0, 1, 20, 0, false, false},
-	// Отдел контроля качества сигнала
-	{1, "Проверка качества сигнала на центральных улицах города", rev, 95, 15, 2, 1, false, false},
-	{1, "Замеры уровня сигнала 4G в отдалённых районах", inp, 20, 10, -2, 0, false, false},
-	{1, "Отчёт по проверке сигнала за третий квартал", done, 100, 60, -45, 47, false, false},
-	{1, "Карта качества сигнала на 2027 год", new_, 0, 0, 25, 0, false, false},
-	// Отдел работы с обращениями абонентов
-	{2, "Рассмотрение обращений абонентов об отсутствии связи", inp, 70, 8, 4, 0, false, false},
-	{2, "Сокращение срока ответа на обращения до 3 дней", rev, 90, 25, -1, 1, true, false},
-	{2, "Обновление шаблонов ответов на повторные обращения", done, 100, 40, -20, 22, false, false},
-	{2, "Анализ ночных жалоб абонентов", new_, 0, 14, -1, 0, false, false},
-	// Отдел отчётности и аналитики
-	{3, "Квартальный отчёт о деятельности Службы", inp, 75, 10, 8, 0, false, false},
-	{3, "Ежемесячный отчёт о качестве обслуживания", rev, 98, 9, 3, 1, false, false},
-	{3, "Сводка годовых показателей за 2026 год", inp, 15, 5, 17, 0, false, false},
-	{3, "Отчёт об использовании ремонтного бюджета", done, 100, 35, -15, 16, true, false},
-	// Юридический отдел
-	{4, "Договор на услуги с компанией-партнёром", inp, 85, 32, -11, 0, false, true},
-	{4, "Рассмотрение договора аренды площадок под базовые станции", inp, 40, 6, 10, 0, false, false},
-	{4, "Согласование изменений в договор поставки", rev, 80, 18, -4, 2, false, false},
-	{4, "Юридическая проверка внутреннего положения", new_, 0, 1, 14, 0, false, false},
-	// Отдел цифрового развития
-	{5, "Обновление сайта", inp, 40, 17, 4, 0, false, false},
-	{5, "Добавление на сайт раздела онлайн-обращений", new_, 0, 2, 12, 0, false, false},
-	{5, "Проверка безопасности официального сайта", done, 100, 28, -8, 9, false, false},
-	{5, "Подготовка руководства пользователя для дашборда руководителя", inp, 25, 4, 6, 0, false, false},
+// Поручения идут по дате выдачи. Состав (15): исполнено 4 (одно в архиве), в работе в срок 4,
+// на проверке 2, новых 2, просрочено 3; срок переносили у двух, одно возвращали и сдали заново.
+// Сроки открытых поручений разложены по четырём ближайшим неделям (по два), отделы — от двух до трёх.
+var assignmentSpecs = []assignmentSpec{
+	{1, -1, "Подготовить отчёт по замерам уровня сигнала за третий квартал", 62, -40, func(s *story) {
+		s.created(-62, 9)
+		s.accepted(-61, 10)
+		s.progressTo(-52, 16, 60)
+		s.submitted(-42, 14, "Отчёт за третий квартал готов: по каждому району указаны средний уровень сигнала и места, где он ниже нормы. Файл лежит в общей папке отдела.")
+		s.approved(-41, 11)
+		s.archived(-30, 10)
+	}},
+	{4, 1, "Согласовать договор аренды площадок под базовые станции в горных посёлках", 48, -20, func(s *story) {
+		s.created(-48, 9)
+		s.accepted(-47, 11)
+		s.postponed(-33, 11, -30, "Партнёр не успел прислать проект договора с приложениями, ждали ответа до конца ноября.")
+		s.progressTo(-26, 15, 80)
+		s.submitted(-22, 13, "Договор согласован с партнёром, замечания по срокам аренды и оплате учтены. Подписанная версия приложена к поручению.")
+		s.approved(-21, 10)
+	}},
+	{0, 3, "Проверить мощность действующих источников бесперебойного питания на узлах связи", 41, -12, func(s *story) {
+		s.created(-41, 9)
+		s.accepted(-40, 10)
+		s.progressTo(-24, 16, 90)
+		s.submitted(-14, 15, "Проверено 18 узлов из 18. На четырёх узлах ёмкости не хватает на два часа работы, список с рекомендациями по замене в приложении.")
+		s.approved(-13, 12)
+	}},
+	{3, -1, "Подготовить сводку по обращениям абонентов за ноябрь", 27, -6, func(s *story) {
+		s.created(-27, 10)
+		s.accepted(-26, 9)
+		s.progressTo(-15, 14, 70)
+		s.submitted(-8, 16, "Сводка по ноябрьским обращениям собрана: сравнение с октябрём, причины обращений, районы с наибольшим числом жалоб.")
+		s.approved(-7, 10)
+	}},
+	{0, 3, "Установить резервные аккумуляторы на узлах связи южного района", 30, -4, func(s *story) {
+		s.created(-30, 9)
+		s.accepted(-29, 10)
+		s.postponed(-12, 11, -10, "Поставка аккумуляторов задержалась на неделю, поставщик перенёс отгрузку.")
+		s.progressTo(-18, 15, 25)
+		s.progressTo(-3, 14, 45)
+	}},
+	{2, -1, "Рассмотреть жалобы абонентов на обрывы связи в вечерние часы", 20, -3, func(s *story) {
+		s.created(-20, 9)
+		s.accepted(-19, 10)
+		s.progressTo(-5, 11, 60)
+	}},
+	{4, 4, "Согласовать с партнёром условия договора на разработку сайта", 9, -2, func(s *story) {
+		s.created(-9, 10)
+	}},
+	{1, 1, "Проверить покрытие сигнала 4G в горных посёлках", 26, 2, func(s *story) {
+		s.created(-26, 9)
+		s.accepted(-25, 10)
+		s.progressTo(-18, 15, 40)
+		s.submitted(-12, 14, "Замеры сделаны в трёх посёлках из шести, уровень сигнала ниже нормы в двух из них. Таблица с результатами приложена.")
+		s.returned(-10, 11, "Замеры только по трём посёлкам из шести. Добавьте остальные и приложите протокол измерений.")
+		s.progressTo(-5, 12, 80)
+		s.submitted(-1, 15, "Добавлены замеры по оставшимся трём посёлкам и протокол измерений. Покрытие ниже нормы в четырёх посёлках из шести, предложения по вышкам в приложении.")
+	}},
+	{1, -1, "Подготовить ежемесячный отчёт о качестве сигнала в городских сетях", 11, 9, func(s *story) {
+		s.created(-11, 9)
+		s.accepted(-10, 10)
+		s.progressTo(-4, 15, 85)
+		s.submitted(-2, 13, "Отчёт за декабрь собран по всем районам города, добавлены сравнение с ноябрём и список участков с провалами сигнала.")
+	}},
+	{5, 4, "Добавить на сайт форму онлайн-обращений абонентов", 15, 11, func(s *story) {
+		s.created(-15, 9)
+		s.accepted(-14, 11)
+		s.progressTo(-3, 15, 55)
+	}},
+	{0, 0, "Провести профилактику опор базовых станций на западной линии", 10, 5, func(s *story) {
+		s.created(-10, 10)
+		s.accepted(-9, 9)
+		s.progressTo(-3, 16, 35)
+	}},
+	{4, 1, "Проверить права на размещение оборудования на арендованных площадках", 6, 17, func(s *story) {
+		s.created(-6, 9)
+		s.accepted(-5, 12)
+		s.progressTo(-1, 10, 20)
+	}},
+	{3, -1, "Подготовить годовой отчёт о деятельности Службы за 2026 год", 4, 24, func(s *story) {
+		s.created(-4, 11)
+		s.accepted(-3, 10)
+		s.progressTo(-1, 16, 10)
+	}},
+	{2, 2, "Подготовить инструкцию для операторов единого центра обращений", 2, 19, func(s *story) {
+		s.created(-2, 14)
+	}},
+	{5, 2, "Проверить безопасность подключения единого центра обращений к сети", 1, 26, func(s *story) {
+		s.created(-1, 16)
+	}},
 }
 
 // Build собирает данные относительно now. Чистая функция: ничего не пишет в БД.
 func Build(now time.Time) Plan {
 	today := clock.Today(clock.Fixed(now))
-	capNow := func(t time.Time) time.Time {
-		if t.After(now) {
-			return now
-		}
-		return t
-	}
-	at := func(daysFromToday, hour int) time.Time {
-		return capNow(clock.At(clock.AddDays(today, daysFromToday), hour))
-	}
-
 	p := Plan{Departments: departments, Users: users}
-	for i, s := range specs {
-		given := clock.AddDays(today, -s.givenAgo)
-		due := clock.AddDays(today, s.dueIn)
+
+	for _, ps := range projectSpecs {
+		updated := clock.At(clock.AddDays(today, -ps.updatedAgo), 15)
+		if updated.After(now) {
+			updated = now
+		}
+		p.Projects = append(p.Projects, ProjectPlan{
+			Name: ps.name, Partner: ps.partner, Contract: ps.contract, Stage: ps.stage,
+			Status: ps.status, Progress: ps.progress, UpdatedAt: updated,
+		})
+	}
+
+	for i, sp := range assignmentSpecs {
 		o := AssignmentPlan{
-			Number:   fmt.Sprintf("ДМ-%03d", i+1), // «ДМ» — демо; настоящие номера будут ПР-год-№
-			Title:    s.title,
-			Dept:     s.dept,
-			Status:   s.status,
-			Progress: s.progress,
-			GivenOn:  given,
-			DueOn:    due,
+			// год — от дня запуска, как у номеров, которые выдаёт само приложение (ПР-<год>-<порядковый>)
+			Number:  fmt.Sprintf("ПР-%d-%03d", today.Year(), i+1),
+			Title:   sp.title,
+			Dept:    sp.dept,
+			Project: sp.project,
+			Status:  domain.StatusNew,
+			GivenOn: clock.AddDays(today, -sp.givenAgo),
+			DueOn:   clock.AddDays(today, sp.dueIn),
 		}
-		ev := func(a Actor, action string, t time.Time, d map[string]any) {
-			if d == nil {
-				d = map[string]any{}
-			}
-			o.Events = append(o.Events, EventPlan{a, action, t, d})
-		}
-
-		ev(ActorAssistant, domain.ActionAssignmentCreated, at(-s.givenAgo, 9), nil)
-		if s.postponed {
-			ev(ActorAssistant, domain.ActionAssignmentDeadlineChanged, at(-s.givenAgo+3, 11), map[string]any{
-				"from":   clock.AddDays(due, -7).Format("2006-01-02"),
-				"to":     due.Format("2006-01-02"),
-				"reason": postponeReasons[i%len(postponeReasons)],
-			})
-		}
-		if s.status != domain.StatusNew {
-			t := at(-s.givenAgo+1, 10)
-			o.AcceptedAt = &t
-			ev(ActorAssignee, domain.ActionAssignmentAccepted, t, nil)
-		}
-
-		submit := func(day int, hour int) {
-			note := submitNotes[(i+len(o.Submissions))%len(submitNotes)]
-			t := at(day, hour)
-			o.Submissions = append(o.Submissions, SubmissionPlan{Note: note, At: t})
-			ev(ActorAssignee, domain.ActionAssignmentSubmitted, t, nil)
-			o.SubmittedAt = &t
-		}
-		if s.returned {
-			submit(-s.givenAgo+3, 15)
-			ev(ActorChief, domain.ActionAssignmentReturned, at(-s.givenAgo+4, 11), map[string]any{
-				"reason": returnReasons[i%len(returnReasons)],
-			})
-		}
-
-		switch s.status {
-		case domain.StatusInProgress:
-			ev(ActorAssignee, domain.ActionAssignmentProgressChanged, at(-1, 16), map[string]any{"from": 0, "to": s.progress})
-		case domain.StatusInReview:
-			ev(ActorAssignee, domain.ActionAssignmentProgressChanged, at(-s.submitAgo, 9), map[string]any{"from": 0, "to": s.progress})
-			submit(-s.submitAgo, 14)
-		case domain.StatusDone:
-			submit(-s.submitAgo, 14)
-			t := at(-s.submitAgo+1, 11)
-			o.CompletedAt = &t
-			ev(ActorChief, domain.ActionAssignmentApproved, t, nil)
-		}
+		s := &story{a: &o, today: today, now: now}
+		sp.script(s)
+		o.Progress = s.progress
+		// события по времени; при равном времени порядок сценария сохраняется
+		sort.SliceStable(o.Events, func(a, b int) bool { return o.Events[a].At.Before(o.Events[b].At) })
 		p.Assignments = append(p.Assignments, o)
 	}
 	return p

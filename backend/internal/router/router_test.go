@@ -108,6 +108,7 @@ func newAppWithStore(t *testing.T, users fakeUsers, devLogin bool) (http.Handler
 		Dashboard:   handler.NewDashboardHandler(service.NewDashboardService(store, clock.Fixed(now))),
 		Journal:     handler.NewJournalHandler(service.NewJournalService(store, clock.Fixed(now))),
 		Departments: handler.NewDepartmentHandler(service.NewDepartmentService(store, clock.Fixed(now))),
+		Projects:    handler.NewProjectHandler(service.NewProjectService(store, clock.Fixed(now))),
 		Notifications: handler.NewNotificationHandler(
 			service.NewNotificationService(store, clock.Fixed(now))),
 	}, auth), store

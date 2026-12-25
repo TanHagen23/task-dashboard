@@ -1,6 +1,8 @@
 package seed
 
 import (
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -10,6 +12,7 @@ import (
 
 // Разные дни года и час: план должен быть корректен в любой день запуска.
 var runTimes = []time.Time{
+	time.Date(2026, 12, 25, 10, 30, 0, 0, clock.Location()),
 	time.Date(2026, 12, 12, 23, 30, 0, 0, clock.Location()),
 	time.Date(2026, 12, 31, 8, 5, 0, 0, clock.Location()),
 	time.Date(2027, 1, 1, 0, 1, 0, 0, clock.Location()),
@@ -26,6 +29,9 @@ func TestPlanIsConsistent(t *testing.T) {
 				t.Fatalf("дубль номера %s", o.Number)
 			}
 			seen[o.Number] = true
+			if strings.HasPrefix(o.Number, "ДМ-") {
+				t.Errorf("%s: старый номер демо-набора", o.Number)
+			}
 
 			if !domain.ProgressAllowed(o.Status, o.Progress) {
 				t.Errorf("%s: прогресс %d недопустим для %s", o.Number, o.Progress, o.Status)
@@ -39,72 +45,237 @@ func TestPlanIsConsistent(t *testing.T) {
 			if (o.Status != domain.StatusNew) != (o.AcceptedAt != nil) {
 				t.Errorf("%s: accepted_at не соответствует статусу %s", o.Number, o.Status)
 			}
-			if (o.Status == domain.StatusInReview || o.Status == domain.StatusDone) != (o.SubmittedAt != nil) {
-				t.Errorf("%s: submitted_at не соответствует статусу %s", o.Number, o.Status)
+			if (o.Status == domain.StatusInReview || o.Status == domain.StatusDone) && o.SubmittedAt == nil {
+				t.Errorf("%s: нет submitted_at при статусе %s", o.Number, o.Status)
 			}
 			if (o.Status == domain.StatusDone) != (o.CompletedAt != nil) {
 				t.Errorf("%s: completed_at не соответствует статусу %s", o.Number, o.Status)
 			}
+			if o.ArchivedAt != nil && o.Status != domain.StatusDone {
+				t.Errorf("%s: в архиве не исполненное поручение", o.Number)
+			}
+			if o.Project < -1 || o.Project >= len(p.Projects) {
+				t.Errorf("%s: нет проекта %d", o.Number, o.Project)
+			}
+			if o.Dept < 0 || o.Dept >= len(p.Departments) {
+				t.Errorf("%s: нет отдела %d", o.Number, o.Dept)
+			}
 			if len(o.Events) == 0 || o.Events[0].Action != domain.ActionAssignmentCreated {
 				t.Fatalf("%s: первое событие должно быть «создано»", o.Number)
 			}
-			for _, e := range o.Events {
-				if e.At.After(now) {
-					t.Errorf("%s: событие %s из будущего (%s)", o.Number, e.Action, e.At)
-				}
-				if e.At.Before(o.Events[0].At) {
-					t.Errorf("%s: событие %s раньше создания", o.Number, e.Action)
-				}
+			checkEvents(t, o, now)
+		}
+		for _, pr := range p.Projects {
+			if pr.UpdatedAt.After(now) {
+				t.Errorf("проект %q обновлён в будущем", pr.Name)
 			}
-			if o.AcceptedAt != nil && o.SubmittedAt != nil && o.SubmittedAt.Before(*o.AcceptedAt) {
-				t.Errorf("%s: сдано раньше принятия", o.Number)
-			}
-			if o.CompletedAt != nil && o.CompletedAt.Before(*o.SubmittedAt) {
-				t.Errorf("%s: подтверждено раньше сдачи", o.Number)
+			if pr.Progress < 0 || pr.Progress > 100 || !slices.Contains([]string{"on_track", "delayed", "at_risk"}, pr.Status) {
+				t.Errorf("проект %q: статус %q, процент %d", pr.Name, pr.Status, pr.Progress)
 			}
 		}
 	}
 }
 
-// Демо обязано показывать все сегменты дашборда, включая просроченные и «на проверке».
-func TestPlanCoversAllBuckets(t *testing.T) {
+// Статус поручения должен получаться, если повторить его журнал с начала; время не идёт назад и не из будущего.
+func checkEvents(t *testing.T, o AssignmentPlan, now time.Time) {
+	t.Helper()
+	status, progress := domain.StatusNew, 0
+	submissions := 0
+	var prev time.Time
+	for _, e := range o.Events {
+		if e.At.After(now) {
+			t.Errorf("%s: событие %s из будущего (%s)", o.Number, e.Action, e.At)
+		}
+		if e.At.Before(prev) {
+			t.Errorf("%s: событие %s раньше предыдущего", o.Number, e.Action)
+		}
+		prev = e.At
+		switch e.Action {
+		case domain.ActionAssignmentAccepted:
+			status = domain.StatusInProgress
+		case domain.ActionAssignmentProgressChanged:
+			if e.Details["from"] != progress {
+				t.Errorf("%s: прогресс «из» %v, ожидалось %d", o.Number, e.Details["from"], progress)
+			}
+			progress = e.Details["to"].(int)
+		case domain.ActionAssignmentSubmitted:
+			if status == domain.StatusInReview {
+				t.Errorf("%s: повторная сдача без возврата", o.Number)
+			}
+			status = domain.StatusInReview
+			submissions++
+		case domain.ActionAssignmentReturned:
+			if status != domain.StatusInReview || strings.TrimSpace(e.Details["reason"].(string)) == "" {
+				t.Errorf("%s: возврат не из проверки или без причины", o.Number)
+			}
+			status = domain.StatusInProgress
+		case domain.ActionAssignmentApproved:
+			if status != domain.StatusInReview {
+				t.Errorf("%s: подтверждено не сданное", o.Number)
+			}
+			status, progress = domain.StatusDone, 100
+		case domain.ActionAssignmentDeadlineChanged:
+			if strings.TrimSpace(e.Details["reason"].(string)) == "" || e.Details["to"] != o.DueOn.Format(time.DateOnly) {
+				t.Errorf("%s: перенос срока без причины или не на текущий срок", o.Number)
+			}
+		case domain.ActionAssignmentArchived:
+			if status != domain.StatusDone {
+				t.Errorf("%s: в архив не исполненное", o.Number)
+			}
+		}
+	}
+	if status != o.Status || progress != o.Progress {
+		t.Errorf("%s: по журналу %s/%d%%, в поручении %s/%d%%", o.Number, status, progress, o.Status, o.Progress)
+	}
+	if submissions != len(o.Submissions) {
+		t.Errorf("%s: сдач в журнале %d, текстов-доказательств %d", o.Number, submissions, len(o.Submissions))
+	}
+	if (o.ArchivedAt != nil) != slices.ContainsFunc(o.Events, func(e EventPlan) bool { return e.Action == domain.ActionAssignmentArchived }) {
+		t.Errorf("%s: архив и событие «в архив» не совпадают", o.Number)
+	}
+	for _, s := range o.Submissions {
+		if strings.TrimSpace(s.Note) == "" {
+			t.Errorf("%s: сдача без текста-доказательства", o.Number)
+		}
+	}
+}
+
+// Набор из задания: 15 поручений, 5 проектов, 40–60 событий, сегменты и случаи журнала.
+func TestPlanMatchesDemoBrief(t *testing.T) {
+	for _, now := range runTimes {
+		p := Build(now)
+		today := clock.Today(clock.Fixed(now))
+		if len(p.Assignments) != 15 || len(p.Projects) != 5 {
+			t.Fatalf("поручений %d, проектов %d", len(p.Assignments), len(p.Projects))
+		}
+		events, postponed, returned, archived, linked := 0, 0, 0, 0, 0
+		counts := map[domain.Bucket]int{}
+		for _, o := range p.Assignments {
+			events += len(o.Events)
+			for _, e := range o.Events {
+				switch e.Action {
+				case domain.ActionAssignmentDeadlineChanged:
+					postponed++
+				case domain.ActionAssignmentReturned:
+					returned++
+				case domain.ActionAssignmentArchived:
+					archived++
+				}
+			}
+			if o.Project >= 0 {
+				linked++
+			}
+			if o.ArchivedAt == nil {
+				counts[domain.BucketOf(o.Status, o.DueOn, today)]++
+			}
+		}
+		if events < 40 || events > 60 {
+			t.Errorf("событий %d, нужно 40–60", events)
+		}
+		if postponed != 2 || returned != 1 || archived != 1 {
+			t.Errorf("переносов %d, возвратов %d, в архив %d; нужно 2, 1, 1", postponed, returned, archived)
+		}
+		if linked < 8 {
+			t.Errorf("к проектам привязано только %d поручений", linked)
+		}
+		// без архивного: исполнено 3, на проверке 2, просрочено 3, новых 2, в работе 4
+		want := map[domain.Bucket]int{
+			domain.BucketDone: 3, domain.BucketInReview: 2, domain.BucketOverdue: 3,
+			domain.BucketNew: 2, domain.BucketInProgress: 4,
+		}
+		for b, n := range want {
+			if counts[b] != n {
+				t.Errorf("сегмент %q: %d, нужно %d", b, counts[b], n)
+			}
+		}
+	}
+}
+
+// Диаграммы дашборда не перекошены: сроки открытых поручений разложены по неделям, отделы — от двух до трёх.
+func TestPlanDashboardIsBalanced(t *testing.T) {
+	for _, now := range runTimes {
+		p := Build(now)
+		today := clock.Today(clock.Fixed(now))
+		weeks := make([]int, domain.DashboardWeeks)
+		perDept := map[int]int{}
+		statuses := map[string]bool{}
+		for _, o := range p.Assignments {
+			if o.ArchivedAt != nil {
+				continue
+			}
+			perDept[o.Dept]++
+			if w, ok := domain.WeekIndex(o.DueOn, today); ok {
+				weeks[w]++
+			}
+		}
+		for w, n := range weeks {
+			if n < 2 || n > 3 {
+				t.Errorf("неделя %d: %d сроков, нужно 2–3 (%v)", w, n, weeks)
+			}
+		}
+		for i := range p.Departments {
+			if n := perDept[i]; n < 2 || n > 3 {
+				t.Errorf("у отдела %q %d поручений, нужно 2–3", p.Departments[i], n)
+			}
+		}
+		for _, pr := range p.Projects {
+			statuses[pr.Status] = true
+		}
+		if len(statuses) != 3 {
+			t.Errorf("у проектов должны быть все три статуса, есть %v", statuses)
+		}
+	}
+}
+
+// Проект «в задержке» или «в риске» не бывает без проблемного поручения, а «по плану» — без просроченных.
+func TestPlanProjectStatusMatchesAssignments(t *testing.T) {
 	now := runTimes[0]
 	today := clock.Today(clock.Fixed(now))
-	counts := map[domain.Bucket]int{}
-	overdueInReview := 0
-	for _, o := range Build(now).Assignments {
-		counts[domain.BucketOf(o.Status, o.DueOn, today)]++
-		if o.Status == domain.StatusInReview && domain.IsOverdue(o.Status, o.DueOn, today) {
-			overdueInReview++
+	p := Build(now)
+	overdue := make([]int, len(p.Projects))
+	total := make([]int, len(p.Projects))
+	for _, o := range p.Assignments {
+		if o.Project < 0 {
+			continue
+		}
+		total[o.Project]++
+		if domain.IsOverdue(o.Status, o.DueOn, today) {
+			overdue[o.Project]++
 		}
 	}
-	for _, b := range []domain.Bucket{domain.BucketDone, domain.BucketInReview, domain.BucketOverdue, domain.BucketNew, domain.BucketInProgress} {
-		if counts[b] == 0 {
-			t.Errorf("в демо-данных нет поручений в сегменте %q", b)
+	for i, pr := range p.Projects {
+		if total[i] == 0 {
+			t.Errorf("у проекта %q нет поручений", pr.Name)
 		}
-	}
-	if overdueInReview == 0 {
-		t.Error("нет поручения «на проверке» с прошедшим сроком")
+		if pr.Status == "on_track" && overdue[i] > 0 {
+			t.Errorf("проект %q «по плану», но у него просроченных: %d", pr.Name, overdue[i])
+		}
 	}
 }
 
 func TestPlanHasJournalCasesAndEveryExecutorHasAssignments(t *testing.T) {
 	p := Build(runTimes[0])
 	actions := map[string]bool{}
+	actors := map[Actor]bool{}
 	perDept := map[int]int{}
 	for _, o := range p.Assignments {
 		perDept[o.Dept]++
 		for _, e := range o.Events {
 			actions[e.Action] = true
+			actors[e.Actor] = true
 		}
 	}
 	for _, a := range []string{
 		domain.ActionAssignmentCreated, domain.ActionAssignmentAccepted, domain.ActionAssignmentProgressChanged,
-		domain.ActionAssignmentSubmitted, domain.ActionAssignmentApproved, domain.ActionAssignmentReturned, domain.ActionAssignmentDeadlineChanged,
+		domain.ActionAssignmentSubmitted, domain.ActionAssignmentApproved, domain.ActionAssignmentReturned,
+		domain.ActionAssignmentDeadlineChanged, domain.ActionAssignmentArchived,
 	} {
 		if !actions[a] {
 			t.Errorf("в журнале демо нет события %s", a)
 		}
+	}
+	if len(actors) != 3 {
+		t.Errorf("в журнале должны быть все три автора, есть %v", actors)
 	}
 	for i := range p.Departments {
 		if perDept[i] == 0 {

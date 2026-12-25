@@ -29,13 +29,15 @@ const selectAssignment = `SELECT o.id, o.number, o.title, g.full_name, c.full_na
 			WHERE l.entity_type = 'order' AND l.entity_id = o.id AND l.action = 'order_deadline_changed'),
 		COALESCE(CASE WHEN o.status = 'in_review'
 			THEN (SELECT left(s.note, 400) FROM order_submissions s WHERE s.order_id = o.id ORDER BY s.id DESC LIMIT 1) END, ''),
-		o.archived_at, COALESCE(ab.full_name, '')
+		o.archived_at, COALESCE(ab.full_name, ''), COALESCE(p.name, '')
 	FROM orders o
 	JOIN users g ON g.id = o.given_by
 	JOIN users c ON c.id = o.created_by
 	JOIN users a ON a.id = o.assignee_id
 	LEFT JOIN departments d ON d.id = a.department_id
-	LEFT JOIN users ab ON ab.id = o.archived_by `
+	LEFT JOIN users ab ON ab.id = o.archived_by
+	LEFT JOIN project_orders po ON po.order_id = o.id
+	LEFT JOIN projects p ON p.id = po.project_id `
 
 // Сначала неисполненные по возрастанию срока: просроченные оказываются наверху.
 const orderAssignment = ` ORDER BY (o.status = 'done'), o.due_on, o.id`
@@ -44,7 +46,7 @@ func scanAssignment(row interface{ Scan(...any) error }) (models.Assignment, err
 	var a models.Assignment
 	err := row.Scan(&a.ID, &a.Number, &a.Title, &a.GivenBy, &a.CreatedBy, &a.AssigneeID, &a.Assignee, &a.Department,
 		&a.GivenOn, &a.DueOn, &a.Status, &a.Progress, &a.AcceptedAt, &a.SubmittedAt, &a.CompletedAt,
-		&a.DeadlineChanges, &a.Evidence, &a.ArchivedAt, &a.ArchivedBy)
+		&a.DeadlineChanges, &a.Evidence, &a.ArchivedAt, &a.ArchivedBy, &a.Project)
 	return a, err
 }
 

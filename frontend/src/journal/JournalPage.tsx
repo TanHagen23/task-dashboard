@@ -5,6 +5,7 @@ import { Page } from "../shared/layout/Page";
 import { DataTable, type Column } from "../shared/ui/DataTable";
 import { ListToolbar } from "../shared/ui/ListToolbar";
 import { Pagination } from "../shared/ui/Pagination";
+import { EmptyState, ErrorState, LoadingState, NoMatchState } from "../shared/ui/State";
 import type { JournalEntry } from "./types";
 import { useJournal } from "./useJournal";
 import { useJournalParams } from "./useJournalParams";
@@ -99,14 +100,9 @@ export function JournalPage() {
   const data = state.status === "ready" ? state.data : null;
 
   const empty = view.filtered ? (
-    <span className="table-empty">
-      {t("list.notFound")}
-      <button type="button" className="button" onClick={view.reset}>
-        {t("list.reset")}
-      </button>
-    </span>
+    <NoMatchState onReset={view.reset} />
   ) : (
-    t("journal.empty")
+    <EmptyState inline title={t("emptyState.journal.title")} hint={t("emptyState.journal.hint")} />
   );
 
   return (
@@ -146,15 +142,8 @@ export function JournalPage() {
           { id: "to", label: t("journal.to"), value: view.to, min: view.from || undefined, onChange: view.setTo },
         ]}
       />
-      {state.status === "loading" && <p className="muted">{t("common.loading")}</p>}
-      {state.status === "error" && (
-        <div className="card state-card" role="alert">
-          <p className="alert">{t("common.loadError")}</p>
-          <button type="button" className="button" onClick={retry}>
-            {t("common.retry")}
-          </button>
-        </div>
-      )}
+      {state.status === "loading" && <LoadingState />}
+      {state.status === "error" && <ErrorState onRetry={retry} />}
       {state.status === "ready" && (
         <div className={state.updating ? "journal-body journal-updating" : "journal-body"} aria-busy={state.updating}>
           <DataTable

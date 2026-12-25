@@ -1,0 +1,26 @@
+/* Страница «Проекты». Цвета и отступы только из theme.css. */
+
+.status-on_track {
+  --tone: var(--status-done);
+}
+
+.status-delayed {
+  --tone: var(--status-review);
+}
+
+.status-at_risk {
+  --tone: var(--status-overdue);
+}
+
+.data-table .col-partner,
+.data-table .col-stage {
+  min-width: var(--col-who-min);
+}
+
+.project-contract {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}

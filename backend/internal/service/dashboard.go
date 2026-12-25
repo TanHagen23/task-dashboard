@@ -52,6 +52,12 @@ func (s *DashboardService) Get(ctx context.Context) (models.Dashboard, error) {
 	byDepartment := map[string]int{}
 	for _, v := range d.Items {
 		d.Segments[v.Bucket]++
+		if v.Status == domain.StatusInProgress {
+			d.InProgress++
+			if v.Overdue {
+				d.InProgressOverdue++
+			}
+		}
 		if v.Status == domain.StatusInReview && v.Overdue {
 			d.InReviewOverdue++
 		}

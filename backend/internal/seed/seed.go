@@ -14,13 +14,17 @@ import (
 )
 
 type Result struct {
-	Departments, Users, Assignments, Events int // сколько строк добавлено
-	SkippedAssignments                      int // уже были в БД
+	Departments, Users, Projects, Assignments, Events int // сколько строк добавлено
+	SkippedAssignments                                int // уже были в БД
+	// ForeignAssignments — в БД уже есть поручения, а демо-набора среди них нет. Такую базу сид не трогает:
+	// поручения и проекты не добавляются (отделы и пользователи — как обычно), иначе данные перемешались бы.
+	ForeignAssignments int
 }
 
-// Run добавляет демо-данные. Только INSERT … ON CONFLICT DO NOTHING:
-// существующие строки не меняются и не удаляются, повторный запуск безопасен.
-// Чтобы получить свежие даты, заведите новую базу, а не стирайте старую.
+// Run добавляет демо-данные в новую пустую базу. Только INSERT … ON CONFLICT DO NOTHING:
+// существующие строки не меняются и не удаляются, повторный запуск безопасен (по номеру поручения
+// и названию проекта). Если в БД уже есть чужие поручения, а демо-набора нет, поручения и проекты
+// не добавляются (см. Result.ForeignAssignments). Чтобы получить свежие даты, заведите новую базу.
 func Run(ctx context.Context, pool *pgxpool.Pool, clk clock.Clock, password string) (Result, error) {
 	var res Result
 	if len(password) < 8 {
@@ -70,6 +74,34 @@ func Run(ctx context.Context, pool *pgxpool.Pool, clk clock.Clock, password stri
 		userIDs[u.Login] = id
 	}
 
+	numbers := make([]string, len(plan.Assignments))
+	for i, o := range plan.Assignments {
+		numbers[i] = o.Number
+	}
+	var ours, foreign int
+	if err := tx.QueryRow(ctx, `SELECT count(*) FILTER (WHERE number = ANY($1)), count(*) FILTER (WHERE NOT number = ANY($1))
+		FROM orders`, numbers).Scan(&ours, &foreign); err != nil {
+		return res, err
+	}
+	if ours == 0 && foreign > 0 {
+		res.ForeignAssignments = foreign
+		return res, tx.Commit(ctx)
+	}
+
+	projectIDs := make([]int, len(plan.Projects))
+	for i, p := range plan.Projects {
+		tag, err := tx.Exec(ctx, `INSERT INTO projects (name, partner, contract, stage, status, progress, created_at, updated_at)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$7) ON CONFLICT (name) DO NOTHING`,
+			p.Name, p.Partner, p.Contract, p.Stage, p.Status, p.Progress, p.UpdatedAt)
+		if err != nil {
+			return res, fmt.Errorf("проект %q: %w", p.Name, err)
+		}
+		res.Projects += int(tag.RowsAffected())
+		if err := tx.QueryRow(ctx, `SELECT id FROM projects WHERE name = $1`, p.Name).Scan(&projectIDs[i]); err != nil {
+			return res, err
+		}
+	}
+
 	chief, assistant := userIDs["chief"], userIDs["assistant"]
 	headOf := map[int]int{} // индекс отдела → id начальника отдела
 	for _, u := range plan.Users {
@@ -81,14 +113,18 @@ func Run(ctx context.Context, pool *pgxpool.Pool, clk clock.Clock, password stri
 	for _, o := range plan.Assignments {
 		assignee := headOf[o.Dept]
 		created, updated := o.Events[0].At, o.Events[len(o.Events)-1].At
+		var archivedBy *int
+		if o.ArchivedAt != nil {
+			archivedBy = &assistant
+		}
 		var assignmentID int
 		err := tx.QueryRow(ctx, `INSERT INTO orders
 			(number, title, given_by, created_by, assignee_id, given_on, due_on, status, progress,
-			 accepted_at, submitted_at, completed_at, created_at, updated_at)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+			 accepted_at, submitted_at, completed_at, archived_at, archived_by, created_at, updated_at)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
 			ON CONFLICT (number) DO NOTHING RETURNING id`,
 			o.Number, o.Title, chief, assistant, assignee, o.GivenOn, o.DueOn, string(o.Status), o.Progress,
-			o.AcceptedAt, o.SubmittedAt, o.CompletedAt, created, updated).Scan(&assignmentID)
+			o.AcceptedAt, o.SubmittedAt, o.CompletedAt, o.ArchivedAt, archivedBy, created, updated).Scan(&assignmentID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			res.SkippedAssignments++ // поручение уже есть — журнал для него не дублируем
 			continue
@@ -97,6 +133,12 @@ func Run(ctx context.Context, pool *pgxpool.Pool, clk clock.Clock, password stri
 			return res, fmt.Errorf("поручение %s: %w", o.Number, err)
 		}
 		res.Assignments++
+		if o.Project >= 0 {
+			if _, err := tx.Exec(ctx, `INSERT INTO project_orders (order_id, project_id) VALUES ($1,$2)
+				ON CONFLICT (order_id) DO NOTHING`, assignmentID, projectIDs[o.Project]); err != nil {
+				return res, fmt.Errorf("проект поручения %s: %w", o.Number, err)
+			}
+		}
 
 		for _, s := range o.Submissions {
 			if _, err := tx.Exec(ctx, `INSERT INTO order_submissions (order_id, note, submitted_by, created_at)

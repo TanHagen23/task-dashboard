@@ -151,6 +151,41 @@ func TestDepartments(t *testing.T) {
 	}
 }
 
+func TestProjects(t *testing.T) {
+	app, store := newAppWithStore(t, newUsers(), false)
+	store.ProjectsList = []models.Project{
+		{ID: 1, Name: "Б-проект", Partner: "ООО «Сеть»", Contract: "Д-1", Stage: "Монтаж", Status: "on_track", Progress: 40, UpdatedAt: now},
+		{ID: 2, Name: "А-проект", Partner: "ООО «Связь»", Contract: "Д-2", Stage: "Проектирование", Status: "at_risk", Progress: 10, UpdatedAt: now},
+	}
+	item(store, 3, 3, domain.StatusInProgress, 25)
+	linked := store.Items[3]
+	linked.Project = "Б-проект"
+	store.Put(linked)
+	s := sessions(t, app)
+	for _, who := range []string{"chief", "assistant"} {
+		rec := jsonReq(http.MethodGet, "/api/projects", "").send(app, s[who])
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: код %d", who, rec.Code)
+		}
+		got := decode[struct {
+			Items []models.ProjectView `json:"items"`
+		}](t, rec.Body)
+		// сначала проект с риском, потом по плану; поручение считается у «Б-проект»
+		if len(got.Items) != 2 || got.Items[0].Name != "А-проект" || got.Items[1].Name != "Б-проект" ||
+			got.Items[0].Assignments != 0 || got.Items[1].Assignments != 1 || got.Items[1].Progress != 40 {
+			t.Errorf("%s: %+v", who, got.Items)
+		}
+	}
+	for _, who := range []string{"head_a", "head_b"} {
+		if rec := jsonReq(http.MethodGet, "/api/projects", "").send(app, s[who]); rec.Code != http.StatusForbidden {
+			t.Errorf("%s: код %d, ожидался 403", who, rec.Code)
+		}
+	}
+	if rec := jsonReq(http.MethodGet, "/api/projects", "").send(app, nil); rec.Code != http.StatusUnauthorized {
+		t.Errorf("без входа: код %d, ожидался 401", rec.Code)
+	}
+}
+
 func TestJournal(t *testing.T) {
 	app, store := newAppWithStore(t, newUsers(), false)
 	store.Put(models.Assignment{ID: 3, Number: "ПР-2026-003", Title: "Отчёт о связи", AssigneeID: 3,

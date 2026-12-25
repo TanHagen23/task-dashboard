@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Navigate, useLocation } from "react-router";
 import { t, type MessageKey } from "../i18n";
 import { ApiError } from "../shared/api/http";
+import { CenterScreen } from "../shared/layout/CenterScreen";
 import { fetchAuthOptions } from "./api";
 import { useAuth } from "./AuthContext";
 import { canOpen, homePath, type Role } from "./roles";
@@ -48,11 +49,7 @@ export function LoginPage() {
   }
 
   return (
-    <main className="center-screen">
-      <div>
-        <h1>{t("app.title")}</h1>
-        <p className="muted">{t("app.org")}</p>
-      </div>
+    <CenterScreen title={t("auth.title")}>
       <div className="card login-card">
         <form onSubmit={onSubmit}>
           <label className="field">
@@ -96,7 +93,6 @@ export function LoginPage() {
           </div>
         )}
       </div>
-      <span className="sample-badge">{t("app.sampleBadge")}</span>
-    </main>
+    </CenterScreen>
   );
 }

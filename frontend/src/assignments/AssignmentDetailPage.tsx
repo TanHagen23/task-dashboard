@@ -1,4 +1,4 @@
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { useUser } from "../auth/AuthContext";
 import { homePath } from "../auth/roles";
 import { t } from "../i18n";
@@ -32,6 +32,7 @@ export function AssignmentDetailPage() {
       width="medium"
       back={{ to: back, label: t("detail.back") }}
       title={loaded?.title}
+      tabTitle={loaded?.number}
       subtitle={loaded?.number}
       actions={loaded && <AssignmentActions detail={loaded} onChanged={detail.reload} />}
     >
@@ -84,11 +85,26 @@ export function AssignmentDetailPage() {
 }
 
 function Fields({ d }: { d: AssignmentDetail }) {
+  const { role } = useUser();
   const note = deadlineNote(d);
   return (
     <dl className="fields">
       <dt>{t("assignment.number")}</dt>
       <dd>{d.number}</dd>
+      {d.project && (
+        <>
+          <dt>{t("assignment.project")}</dt>
+          <dd>
+            {role === "executor" ? (
+              d.project
+            ) : (
+              <Link to={`/assignments?project=${encodeURIComponent(d.project)}`} title={t("project.openAssignments")}>
+                {d.project}
+              </Link>
+            )}
+          </dd>
+        </>
+      )}
       <dt>{t("assignment.givenBy")}</dt>
       <dd>{d.givenBy}</dd>
       <dt>{t("detail.createdBy")}</dt>

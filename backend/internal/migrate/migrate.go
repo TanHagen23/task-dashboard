@@ -125,6 +125,27 @@ func apply(ctx context.Context, pool *pgxpool.Pool, m migration) (bool, error) {
 	return true, tx.Commit(ctx)
 }
 
+// Auto применяет недостающие миграции и пишет в лог, что сделано: так делают и команда migrate,
+// и запуск serve перед стартом сервера (те же проверки CheckSafe, только добавление, применённые не повторяются).
+// Если миграция упала, возвращается ошибка с её именем: serve в этом случае не стартует.
+func Auto(ctx context.Context, pool *pgxpool.Pool, fsys fs.FS, logf func(format string, args ...any)) error {
+	return report(logf, func() ([]string, error) { return Up(ctx, pool, fsys) })
+}
+
+func report(logf func(string, ...any), up func() ([]string, error)) error {
+	applied, err := up()
+	for _, v := range applied {
+		logf("применена %s", v)
+	}
+	if err != nil {
+		return fmt.Errorf("миграции не применены, база осталась как была до неудачной миграции: %w", err)
+	}
+	if len(applied) == 0 {
+		logf("миграции актуальны")
+	}
+	return nil
+}
+
 // Current возвращает последнюю применённую версию («» — ничего не применено).
 func Current(ctx context.Context, pool *pgxpool.Pool) (string, error) {
 	var v *string

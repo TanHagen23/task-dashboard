@@ -9,5 +9,6 @@ type Handlers struct {
 	Dashboard     *DashboardHandler
 	Journal       *JournalHandler
 	Departments   *DepartmentHandler
+	Projects      *ProjectHandler
 	Notifications *NotificationHandler
 }

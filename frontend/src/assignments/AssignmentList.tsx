@@ -36,16 +36,19 @@ export function useListParams(tabs: readonly ListTab[]) {
     tab,
     query: params.get("q") ?? "",
     department: params.get("dept") ?? "",
+    project: params.get("project") ?? "",
     setTab: (v: string) => set("tab", v === "all" ? "" : v),
     setQuery: (v: string) => set("q", v),
     setDepartment: (v: string) => set("dept", v),
-    /** Сбросить поиск и отдел одним изменением адреса (вкладка остаётся). */
+    setProject: (v: string) => set("project", v),
+    /** Сбросить поиск, отдел и проект одним изменением адреса (вкладка остаётся). */
     reset: () =>
       setParams(
         (prev) => {
           const next = new URLSearchParams(prev);
           next.delete("q");
           next.delete("dept");
+          next.delete("project");
           return next;
         },
         { replace: true },
@@ -55,15 +58,22 @@ export function useListParams(tabs: readonly ListTab[]) {
 
 const normalize = (s: string) => s.toLocaleLowerCase("ru").replaceAll("ё", "е").trim();
 
-/** Поиск по номеру и сути, фильтр по отделу. Работают вместе с вкладкой. */
-export function matches(a: AssignmentListItem, query: string, department: string): boolean {
+/** Поиск по номеру и сути, фильтры по отделу и проекту. Работают вместе с вкладкой. */
+export function matches(a: AssignmentListItem, query: string, department: string, project = ""): boolean {
   if (department && a.department !== department) return false;
+  if (project && a.project !== project) return false;
   const q = normalize(query);
   return !q || normalize(a.number).includes(q) || normalize(a.title).includes(q);
 }
 
+const distinct = (values: string[]) => [...new Set(values)].filter(Boolean).sort((a, b) => a.localeCompare(b, "ru"));
+
 export function departmentsOf(lists: AssignmentListItem[][]): string[] {
-  return [...new Set(lists.flat().map((a) => a.department))].filter(Boolean).sort((a, b) => a.localeCompare(b, "ru"));
+  return distinct(lists.flat().map((a) => a.department));
+}
+
+export function projectsOf(lists: AssignmentListItem[][]): string[] {
+  return distinct(lists.flat().map((a) => a.project ?? ""));
 }
 
 /** Колонки таблицы поручений. department: колонка «Отдел» (у исполнителя он один, колонки нет). */

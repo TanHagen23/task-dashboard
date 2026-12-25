@@ -51,6 +51,10 @@ func TestDashboard(t *testing.T) {
 	if d.Total != 9 || !reflect.DeepEqual(d.Segments, wantSegments) || d.InReviewOverdue != 1 {
 		t.Errorf("total=%d segments=%v inReviewOverdue=%d", d.Total, d.Segments, d.InReviewOverdue)
 	}
+	// карточка «В работе»: все в статусе «в работе» (3), из них просрочено 1; просроченное новое не входит
+	if d.InProgress != 3 || d.InProgressOverdue != 1 {
+		t.Errorf("в работе=%d, из них просрочено=%d", d.InProgress, d.InProgressOverdue)
+	}
 	wantDepartments := []models.DepartmentCount{{Name: "В", Count: 4}, {Name: "Б", Count: 3}, {Name: "А", Count: 2}}
 	if !reflect.DeepEqual(d.Departments, wantDepartments) {
 		t.Errorf("отделы: %v", d.Departments)

@@ -16,6 +16,7 @@ import { DepartmentsPage } from "./departments/DepartmentsPage";
 import { JournalPage } from "./journal/JournalPage";
 import { ProjectsPage } from "./projects/ProjectsPage";
 import { AppLayout } from "./shared/layout/AppLayout";
+import { NotFoundPage } from "./shared/layout/NotFoundPage";
 import { ToastProvider } from "./shared/toast/ToastProvider";
 import { ErrorBoundary } from "./shared/ui/ErrorBoundary";
 
@@ -69,8 +70,9 @@ export function App() {
                       }
                     />
                   ))}
-                  <Route path="*" element={<HomeRedirect />} />
+                  <Route path="/" element={<HomeRedirect />} />
                 </Route>
+                <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </SessionGate>
           </AuthProvider>

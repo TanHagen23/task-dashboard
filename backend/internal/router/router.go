@@ -55,6 +55,8 @@ func New(h handler.Handlers, auth middleware.Authenticator) http.Handler {
 		domain.RoleChief, domain.RoleAssistant))
 	mux.Handle("GET /api/departments", middleware.RequireRole(auth, http.HandlerFunc(h.Departments.List),
 		domain.RoleChief, domain.RoleAssistant))
+	mux.Handle("GET /api/projects", middleware.RequireRole(auth, http.HandlerFunc(h.Projects.List),
+		domain.RoleChief, domain.RoleAssistant))
 	mux.Handle("GET /api/notifications", middleware.RequireRole(auth, http.HandlerFunc(h.Notifications.Get), any3...))
 
 	// все изменяющие запросы, включая вход и выход, — только со страницы приложения (CSRF)
