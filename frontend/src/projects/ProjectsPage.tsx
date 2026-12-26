@@ -71,7 +71,7 @@ function columns(actions: (p: Project) => ReactNode): Column<Project>[] {
     {
       key: "partner",
       header: t("project.partnerShort"),
-      className: "col-partner",
+      className: "col-partner col-tight",
       // договор мелко под компанией: отдельная колонка не помещалась на 1280
       cell: (p) => (
         <>
@@ -101,7 +101,7 @@ function columns(actions: (p: Project) => ReactNode): Column<Project>[] {
       // статус и полоса исполнения в одной колонке: восемь отдельных колонок не помещались на 1280
       key: "status",
       header: t("project.status"),
-      className: "col-status",
+      className: "col-status col-tight",
       cell: (p) => (
         <span className="cell-stack">
           <ProjectStatusBadge status={p.status} />
@@ -130,7 +130,7 @@ function columns(actions: (p: Project) => ReactNode): Column<Project>[] {
       cell: (p) =>
         p.assignments > 0 ? <Count value={p.assignments} /> : <span className="muted">{t("project.noAssignments")}</span>,
     },
-    { key: "actions", header: t("rowAction.column"), label: null, className: "col-actions", cell: actions },
+    { key: "actions", header: t("rowAction.column"), label: null, className: "col-actions col-tight", cell: actions },
   ];
 }
 

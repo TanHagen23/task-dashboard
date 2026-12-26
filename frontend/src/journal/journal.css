@@ -86,3 +86,12 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
+/* подробности длиннее двух строк (много полей проекта сразу) обрезаются, полный текст в подсказке: строка не растёт */
+.journal-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

@@ -23,7 +23,8 @@ export const fieldLabel = (field: string): string => {
   return key ? t(key) : field;
 };
 
-function valueText(field: string, value: string | undefined): string {
+/** Значение поля для текста: код статуса — названием, процент со знаком, дата как ДД.ММ.ГГГГ, пусто — «не указано». */
+export function valueText(field: string, value: string | undefined): string {
   if (!value) return t("project.noValue");
   switch (field) {
     case "status":
@@ -41,6 +42,23 @@ function valueText(field: string, value: string | undefined): string {
 export function describeChange(c: ProjectChange): string {
   if (c.field === "description") return t("project.event.descriptionChanged");
   return t("project.event.change", { field: fieldLabel(c.field), from: valueText(c.field, c.from), to: valueText(c.field, c.to) });
+}
+
+/** Есть ли в записи значения «было → стало»: у старых записей их нет, и журнал показывает только названия полей. */
+export const hasValues = (changes: ProjectChange[]) => changes.some((c) => c.from !== undefined || c.to !== undefined);
+
+/**
+ * Для журнала, одной строкой: «исполнение: 32% → 35%; статус: Задержка → Риск». У описания значений нет,
+ * там только название поля.
+ */
+export function changesWithValues(changes: ProjectChange[]): string {
+  return changes
+    .map((c) => {
+      const name = fieldLabel(c.field).toLocaleLowerCase("ru");
+      if (c.field === "description" || (c.from === undefined && c.to === undefined)) return name;
+      return `${name}: ${valueText(c.field, c.from)} → ${valueText(c.field, c.to)}`;
+    })
+    .join("; ");
 }
 
 /** «название проекта, статус, исполнение» — для журнала, где подробности одной строкой. */

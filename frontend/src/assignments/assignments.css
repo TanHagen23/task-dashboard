@@ -60,6 +60,9 @@
   color: var(--text);
   font-weight: 600;
   text-decoration: none;
+  /* на телефоне зона нажатия не ниже --tap-min, текст по центру */
+  min-height: var(--tap-min);
+  -webkit-box-pack: center;
 }
 
 .cell-title:hover {
@@ -91,9 +94,9 @@
 .due-tag {
   justify-self: start;
   display: inline-block;
-  font-size: 11px;
+  font-size: var(--font-badge);
   font-weight: 600;
-  line-height: 18px;
+  line-height: 20px;
   padding: 0 var(--space-2);
   border-radius: 999px;
   white-space: nowrap;
@@ -136,9 +139,9 @@
   line-height: 1.3;
 }
 
-/* метки мельче */
+/* метки компактнее по отступам, шрифт общий (--font-badge) */
 .data-table .status {
-  font-size: 11px;
+  font-size: var(--font-badge);
   padding: 0 var(--space-2);
   line-height: 20px;
 }

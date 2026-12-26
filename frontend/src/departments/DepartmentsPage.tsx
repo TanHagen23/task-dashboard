@@ -73,11 +73,11 @@ function columns(max: number): Column<DepartmentStats>[] {
       className: "col-head",
       cell: (d) => d.head || <span className="muted">{t("departments.noHead")}</span>,
     },
-    { key: "inWork", header: t("departments.inWork"), className: "col-count", cell: (d) => num(d.inWork) },
-    { key: "inReview", header: t("departments.inReview"), className: "col-count", cell: (d) => num(d.inReview) },
-    { key: "overdue", header: t("departments.overdue"), className: "col-count", cell: (d) => num(d.overdue, "dept-overdue") },
-    { key: "done", header: t("departments.done"), className: "col-count", cell: (d) => num(d.done) },
-    { key: "total", header: t("departments.total"), className: "col-count", cell: (d) => num(d.total) },
+    { key: "inWork", header: t("departments.inWork"), className: "col-count col-tight", cell: (d) => num(d.inWork) },
+    { key: "inReview", header: t("departments.inReview"), className: "col-count col-tight", cell: (d) => num(d.inReview) },
+    { key: "overdue", header: t("departments.overdue"), className: "col-count col-tight", cell: (d) => num(d.overdue, "dept-overdue") },
+    { key: "done", header: t("departments.done"), className: "col-count col-tight", cell: (d) => num(d.done) },
+    { key: "total", header: t("departments.total"), className: "col-count col-tight", cell: (d) => num(d.total) },
     { key: "load", header: t("departments.load"), className: "col-load", cell: (d) => <LoadBar d={d} max={max} /> },
   ];
 }

@@ -9,6 +9,7 @@
   inset: 0;
   z-index: 90; /* тосты (100) выше окна */
   display: grid;
+  grid-template-rows: minmax(0, 1fr); /* строка не выше экрана: длинная форма прокручивается внутри окна, а не уходит за экран */
   place-items: center;
   padding: var(--space-7) var(--space-4);
   background: var(--backdrop);

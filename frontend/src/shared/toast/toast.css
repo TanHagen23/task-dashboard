@@ -72,3 +72,14 @@
     transform: translateX(var(--space-4));
   }
 }
+
+/* телефон: сверху тост закрыл бы заголовок и вкладки, поэтому стопка внизу экрана, на всю ширину полей */
+@media (max-width: 480px) {
+  .toasts {
+    top: auto;
+    right: var(--space-4);
+    bottom: var(--space-4);
+    left: var(--space-4);
+    width: auto;
+  }
+}

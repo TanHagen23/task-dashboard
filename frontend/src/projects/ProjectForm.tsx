@@ -2,6 +2,7 @@ import { useState } from "react";
 import { tryT, t } from "../i18n";
 import { useApi } from "../shared/api/useApi";
 import { Loaded } from "../shared/ui/Loaded";
+import { DateInput } from "../shared/ui/DateInput";
 import { Field } from "../shared/ui/Field";
 import { ModalForm } from "../shared/ui/Modal";
 import type { FormProblem } from "../shared/ui/Field";
@@ -101,29 +102,29 @@ function Fields({
       onCancel={onCancel}
     >
       {legacy && <p className="muted hint">{t("project.legacyHint")}</p>}
-      <Field name="name" label={t("project.name")}>
+      <Field name="name" required label={t("project.name")}>
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder={t("project.namePlaceholder")}
           maxLength={150}
-          aria-required="true"
+         
           autoFocus
         />
       </Field>
-      <Field name="partner" label={t("project.partner")}>
-        <input value={partner} onChange={(e) => setPartner(e.target.value)} maxLength={150} aria-required="true" />
+      <Field name="partner" required label={t("project.partner")}>
+        <input value={partner} onChange={(e) => setPartner(e.target.value)} maxLength={150} />
       </Field>
       <div className="form-row">
-        <Field name="contract" label={t("project.contract")}>
-          <input value={contract} onChange={(e) => setContract(e.target.value)} maxLength={50} aria-required="true" />
+        <Field name="contract" required label={t("project.contract")}>
+          <input value={contract} onChange={(e) => setContract(e.target.value)} maxLength={50} />
         </Field>
-        <Field name="stage" label={t("project.stage")}>
-          <input value={stage} onChange={(e) => setStage(e.target.value)} maxLength={100} aria-required="true" />
+        <Field name="stage" required label={t("project.stage")}>
+          <input value={stage} onChange={(e) => setStage(e.target.value)} maxLength={100} />
         </Field>
       </div>
-      <Field name="department" label={t("project.department")}>
-        <select value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} aria-required="true">
+      <Field name="department" required label={t("project.department")}>
+        <select value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
           <option value="">{t("project.chooseDepartment")}</option>
           {departments.map((d) => (
             <option key={d.id} value={d.id}>
@@ -133,7 +134,7 @@ function Fields({
         </select>
       </Field>
       <div className="form-row">
-        <Field name="status" label={t("project.status")}>
+        <Field name="status" required label={t("project.status")}>
           <select value={status} onChange={(e) => setStatus(e.target.value as ProjectStatus)}>
             {PROJECT_STATUSES.map((s) => (
               <option key={s} value={s}>
@@ -142,7 +143,7 @@ function Fields({
             ))}
           </select>
         </Field>
-        <Field name="progress" label={`${t("project.progress")}, %`}>
+        <Field name="progress" required label={`${t("project.progress")}, %`}>
           <input
             type="number"
             inputMode="numeric"
@@ -151,19 +152,20 @@ function Fields({
             step={1}
             value={progress}
             onChange={(e) => setProgress(e.target.value)}
-            aria-required="true"
+           
           />
         </Field>
       </div>
       <p className="muted hint">{t("project.progressHint")}</p>
       <div className="form-row">
-        <Field name="startOn" label={t("project.startOn")}>
-          <input type="date" value={startOn} max={endOn || undefined} onChange={(e) => setStartOn(e.target.value)} aria-required="true" />
+        <Field name="startOn" required label={t("project.startOn")}>
+          <DateInput value={startOn} max={endOn || undefined} onChange={(e) => setStartOn(e.target.value)} />
         </Field>
-        <Field name="endOn" label={t("project.endOn")}>
-          <input type="date" value={endOn} min={startOn || undefined} onChange={(e) => setEndOn(e.target.value)} aria-required="true" />
+        <Field name="endOn" required label={t("project.endOn")}>
+          <DateInput value={endOn} min={startOn || undefined} onChange={(e) => setEndOn(e.target.value)} />
         </Field>
       </div>
+      <p className="muted hint">{t("form.dateHint")}</p>
       <Field name="description" label={t("project.description")}>
         <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={1000} />
       </Field>

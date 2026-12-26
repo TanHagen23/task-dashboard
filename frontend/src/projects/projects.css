@@ -72,14 +72,6 @@
   }
 }
 
-/* плотнее по горизонтали: у списка проектов на одну колонку больше, чем у поручений (в виде карточек не нужно) */
-@container data-table (min-width: 761px) {
-  .data-table th.col-tight,
-  .data-table td.col-tight {
-    padding-inline: var(--space-2);
-  }
-}
-
 /* «Последнее обновление»: заголовок в две строки, иначе колонка забирает ширину у остальных и таблица не помещается на 1280 */
 .data-table th.col-updated {
   white-space: normal;

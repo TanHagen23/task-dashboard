@@ -4,6 +4,7 @@ import { formatDate } from "../shared/format";
 import { useApi } from "../shared/api/useApi";
 import { Loaded } from "../shared/ui/Loaded";
 import { useToast } from "../shared/toast/useToast";
+import { DateInput } from "../shared/ui/DateInput";
 import { Field } from "../shared/ui/Field";
 import { Modal, ModalForm } from "../shared/ui/Modal";
 import {
@@ -137,7 +138,7 @@ function ProgressForm({ id, current, ...rest }: FormProps & { current: number })
       onSubmit={() => setProgress(id, Number(value))}
       {...rest}
     >
-      <Field name="progress" label={t("form.progress")}>
+      <Field name="progress" required label={t("form.progress")}>
         <input type="number" inputMode="numeric" min={0} max={99} step={1} value={value} onChange={(e) => setValue(e.target.value)} />
       </Field>
       <p className="muted hint">{t("form.progressHint")}</p>
@@ -155,8 +156,8 @@ function SubmitForm({ id, ...rest }: FormProps) {
       onSubmit={() => submitAssignment(id, note, file)}
       {...rest}
     >
-      <Field name="note" label={t("form.note")}>
-        <textarea rows={5} value={note} onChange={(e) => setNote(e.target.value)} aria-required="true" />
+      <Field name="note" required label={t("form.note")}>
+        <textarea rows={5} value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>
       <p className="muted hint">{t("form.noteHint")}</p>
       <Field name="file" label={t("form.file")}>
@@ -180,8 +181,8 @@ function ReturnForm({ id, ...rest }: FormProps) {
       onSubmit={() => returnAssignment(id, reason)}
       {...rest}
     >
-      <Field name="reason" label={t("form.returnReason")}>
-        <textarea rows={4} value={reason} onChange={(e) => setReason(e.target.value)} aria-required="true" />
+      <Field name="reason" required label={t("form.returnReason")}>
+        <textarea rows={4} value={reason} onChange={(e) => setReason(e.target.value)} />
       </Field>
       <p className="muted hint">{t("form.returnHint")}</p>
     </ModalForm>
@@ -198,13 +199,14 @@ export function PostponeForm({ id, current, ...rest }: FormProps & { current: st
       onSubmit={() => postponeAssignment(id, due, reason)}
       {...rest}
     >
-      <Field name="due" label={t("form.postponeDue")}>
-        <input type="date" value={due} onChange={(e) => setDue(e.target.value)} aria-required="true" />
+      <Field name="due" required label={t("form.postponeDue")}>
+        <DateInput value={due} onChange={(e) => setDue(e.target.value)} />
       </Field>
-      <Field name="reason" label={t("form.postponeReason")}>
-        <textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} aria-required="true" />
+      <Field name="reason" required label={t("form.postponeReason")}>
+        <textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
       </Field>
       <p className="muted hint">{t("form.postponeHint")}</p>
+      <p className="muted hint">{t("form.dateHint")}</p>
     </ModalForm>
   );
 }
@@ -239,7 +241,7 @@ function ProjectFields({
       onSubmit={() => setAssignmentProject(detail.id, projectId ? Number(projectId) : null)}
       {...rest}
     >
-      <Field name="project" label={t("form.project")}>
+      <Field name="project" required label={t("form.project")}>
         <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
           <option value="">{t("form.projectNone")}</option>
           {projects.map((p) => (

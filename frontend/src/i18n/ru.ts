@@ -199,6 +199,8 @@ export const ru = {
     archivedMark: "в архиве",
     projectMark: "проект",
     changed: "Изменено: {fields}",
+    // подпись роли рядом с именем: исполнитель в журнале — начальник отдела
+    actorRole: { executor: "Начальник отдела" },
     noProject: "без проекта",
     inProject: "в проекте «{project}»",
     reason: "Причина",
@@ -362,6 +364,9 @@ export const ru = {
 
   // Поля форм действий
   form: {
+    requiredNote: "* — обязательное поле",
+    dateFormat: "ДД.ММ.ГГГГ",
+    dateHint: "Формат даты: ДД.ММ.ГГГГ.",
     progress: "Исполнение, % (до 99)",
     progressHint: "100% ставит начальник Службы, когда подтверждает исполнение.",
     progressInvalid: "Введите число от 0 до 99.",

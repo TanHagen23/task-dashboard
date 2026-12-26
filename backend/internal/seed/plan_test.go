@@ -2,6 +2,7 @@ package seed
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -312,6 +313,35 @@ func TestPlanProjectLastUpdateIsRelativeToLaunchDay(t *testing.T) {
 	for i := range a {
 		if b[i].Sub(a[i]) != shift {
 			t.Errorf("проект %d: дата последнего обновления сдвинулась иначе, чем у первого", i)
+		}
+	}
+}
+
+// Журнал показывает у «проект изменён» значения «было → стало» (исполнение 32% → 35%, статус: Задержка → Риск):
+// в каждой записи есть изменения с обеими сторонами, а «стало» совпадает с тем, что в проекте сейчас.
+func TestPlanProjectUpdatesCarryFromAndTo(t *testing.T) {
+	for _, pr := range Build(runTimes[0]).Projects {
+		for _, e := range pr.Events {
+			if e.Action != domain.ActionProjectUpdated {
+				continue
+			}
+			changes, ok := e.Details["changes"].([]map[string]string)
+			if !ok || len(changes) == 0 {
+				t.Fatalf("проект %q: у записи «изменён» нет изменений", pr.Name)
+			}
+			got := map[string]string{}
+			for _, c := range changes {
+				if c["from"] == "" || c["to"] == "" || c["from"] == c["to"] {
+					t.Errorf("проект %q: изменение %+v без «было → стало»", pr.Name, c)
+				}
+				got[c["field"]] = c["to"]
+			}
+			if to := got["progress"]; to != strconv.Itoa(pr.Progress) {
+				t.Errorf("проект %q: в журнале исполнение стало %q, в проекте %d", pr.Name, to, pr.Progress)
+			}
+			if to, has := got["status"]; has && to != pr.Status {
+				t.Errorf("проект %q: в журнале статус стал %q, в проекте %q", pr.Name, to, pr.Status)
+			}
 		}
 	}
 }

@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 import { t, tryT } from "../i18n";
-import { changedFields } from "../projects/changes";
+import { changedFields, changesWithValues, hasValues } from "../projects/changes";
 import type { ProjectChange } from "../projects/types";
 import { formatDate, formatDateTime } from "../shared/format";
 import { Page } from "../shared/layout/Page";
@@ -39,11 +39,16 @@ export function entryDetails(e: JournalEntry): { text?: string; reason?: string 
       return { text: `${projectName(d.from)} → ${projectName(d.to)}` };
     case "project_updated": {
       const changes = Array.isArray(d.changes) ? (d.changes as ProjectChange[]) : [];
-      return { text: changes.length ? t("journal.changed", { fields: changedFields(changes) }) : undefined };
+      if (!changes.length) return {};
+      // новые записи несут «было → стало»; у старых только поля, их показываем как раньше
+      return { text: hasValues(changes) ? changesWithValues(changes) : t("journal.changed", { fields: changedFields(changes) }) };
     }
   }
   return {};
 }
+
+/** Подпись роли в журнале: исполнитель здесь — начальник отдела; остальные как везде. */
+const actorRoleLabel = (role: JournalEntry["actorRole"]) => tryT(`journal.actorRole.${role}`) ?? t(`role.${role}`);
 
 const actionLabel = (action: string) => tryT(`journalAction.${action}`) ?? action;
 
@@ -57,7 +62,7 @@ function columns(): Column<JournalEntry>[] {
       cell: (e) => (
         <span className="cell-stack">
           {e.actor}
-          <small>{t(`role.${e.actorRole}`)}</small>
+          <small>{actorRoleLabel(e.actorRole)}</small>
         </span>
       ),
     },
@@ -100,7 +105,11 @@ function columns(): Column<JournalEntry>[] {
         if (!text && !reason) return <span className="muted">—</span>;
         return (
           <span className="cell-stack">
-            {text}
+            {text && (
+              <span className="journal-text" title={text}>
+                {text}
+              </span>
+            )}
             {reason && (
               <small title={reason}>
                 {t("journal.reason")}: {reason}

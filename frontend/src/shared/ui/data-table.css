@@ -17,9 +17,9 @@
 .data-table th {
   padding: var(--space-3);
   text-align: left;
-  font-size: 11px;
+  font-size: var(--font-th);
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   white-space: nowrap;
   color: var(--text-muted);
@@ -99,11 +99,21 @@
 .row-actions .icon-button {
   width: var(--icon-button-size-sm);
   height: var(--icon-button-size-sm);
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
 }
 
 .row-actions .icon-button:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+/* плотнее по горизонтали: у списков проектов и отделов колонок больше, чем у поручений (в виде карточек не нужно) */
+@container data-table (min-width: 761px) {
+  .data-table th.col-tight,
+  .data-table td.col-tight {
+    padding-inline: var(--space-2);
+  }
 }
 
 /* --- узко: строки складываются в карточки с подписями --- */

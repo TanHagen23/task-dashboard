@@ -1,5 +1,6 @@
 import { useId, useState, type CSSProperties } from "react";
 import { t } from "../../i18n";
+import { DateInput } from "./DateInput";
 import { Icon } from "./Icon";
 import "./filter-bar.css";
 import "./data-table.css";
@@ -158,8 +159,7 @@ export function FilterBar({
                 {dates.map((d) => (
                   <label key={d.id} className="list-date">
                     <span>{d.label}</span>
-                    <input
-                      type="date"
+                    <DateInput
                       aria-label={datesLabel ? `${datesLabel} ${d.label}` : d.label}
                       value={d.value}
                       min={d.min}

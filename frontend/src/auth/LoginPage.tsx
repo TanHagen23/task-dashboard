@@ -4,6 +4,7 @@ import { t, type MessageKey } from "../i18n";
 import { markShownInline } from "../shared/api/inlineErrors";
 import { ApiError } from "../shared/api/http";
 import { CenterScreen } from "../shared/layout/CenterScreen";
+import { FieldLabel } from "../shared/ui/Field";
 import { fetchAuthOptions } from "./api";
 import { useAuth } from "./AuthContext";
 import { canOpen, homePath, type Role } from "./roles";
@@ -61,12 +62,14 @@ export function LoginPage() {
     <CenterScreen title={t("auth.title")}>
       <div className="card login-card">
         <form onSubmit={onSubmit}>
+          <p className="muted hint">{t("form.requiredNote")}</p>
+          {/* логин и пароль сервер требует оба; встроенное required здесь прежнее: пустую форму не отправляем */}
           <label className="field">
-            {t("auth.login")}
+            <FieldLabel required>{t("auth.login")}</FieldLabel>
             <input name="login" autoComplete="username" required value={name} onChange={(e) => setName(e.target.value)} />
           </label>
           <label className="field">
-            {t("auth.password")}
+            <FieldLabel required>{t("auth.password")}</FieldLabel>
             <input
               ref={passwordField}
               name="password"

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { t } from "../i18n";
 import { useApi } from "../shared/api/useApi";
 import { Loaded } from "../shared/ui/Loaded";
+import { DateInput } from "../shared/ui/DateInput";
 import { Field } from "../shared/ui/Field";
 import { ModalForm } from "../shared/ui/Modal";
 import { createAssignment } from "./api";
@@ -44,12 +45,12 @@ function Fields({ options, onDone, onCancel }: { options: AssignmentOptions; onD
       onCancel={onCancel}
     >
       <p className="muted hint">{t("newAssignment.subtitle")}</p>
-      <Field name="title" label={t("newAssignment.text")}>
+      <Field name="title" required label={t("newAssignment.text")}>
         {/* autoFocus: поля появляются после загрузки списков, когда окно уже открыто */}
-        <textarea rows={4} value={title} onChange={(e) => setTitle(e.target.value)} aria-required="true" autoFocus />
+        <textarea rows={4} value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
       </Field>
-      <Field name="assignee" label={t("newAssignment.assignee")}>
-        <select value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)} aria-required="true">
+      <Field name="assignee" required label={t("newAssignment.assignee")}>
+        <select value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)}>
           <option value="">{t("newAssignment.choose")}</option>
           {options.executors.map((p) => (
             <option key={p.id} value={p.id}>
@@ -59,8 +60,8 @@ function Fields({ options, onDone, onCancel }: { options: AssignmentOptions; onD
         </select>
       </Field>
       <p className="muted hint">{t("newAssignment.assigneeHint")}</p>
-      <Field name="givenBy" label={t("newAssignment.givenBy")}>
-        <select value={givenById} onChange={(e) => setGivenById(e.target.value)} aria-required="true">
+      <Field name="givenBy" required label={t("newAssignment.givenBy")}>
+        <select value={givenById} onChange={(e) => setGivenById(e.target.value)}>
           <option value="">{t("newAssignment.choose")}</option>
           {options.chiefs.map((p) => (
             <option key={p.id} value={p.id}>
@@ -69,9 +70,10 @@ function Fields({ options, onDone, onCancel }: { options: AssignmentOptions; onD
           ))}
         </select>
       </Field>
-      <Field name="due" label={t("newAssignment.due")}>
-        <input type="date" min={options.today} value={dueOn} onChange={(e) => setDueOn(e.target.value)} aria-required="true" />
+      <Field name="due" required label={t("newAssignment.due")}>
+        <DateInput min={options.today} value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
       </Field>
+      <p className="muted hint">{t("form.dateHint")}</p>
       {/* проектов может не быть вовсе: тогда поля нет */}
       {options.projects.length > 0 && (
         <Field name="project" label={t("newAssignment.project")}>

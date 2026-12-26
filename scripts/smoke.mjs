@@ -10,6 +10,9 @@
 //   SMOKE_HEADED=1   показывать окно браузера
 //   SMOKE_CHANNEL    msedge или chrome, если не установлен Chromium от Playwright (npx playwright install chromium)
 //
+// Каждая роль проходит дважды: на 1440 (десктоп) и на 390 (телефон: меню выезжает по кнопке, у каждой страницы проверяются
+// зоны нажатия не ниже 44 px).
+//
 // Что считается сбоем: ошибка в консоли браузера, необработанное исключение страницы, ответ API 4xx/5xx
 // (кроме 401 от /api/auth/me до входа), видимый текст ошибки или тост-ошибка, горизонтальная прокрутка,
 // любой изменяющий запрос, кроме входа и выхода (такой запрос блокируется и тоже считается сбоем).
@@ -91,11 +94,32 @@ async function login(page, who) {
     }
     await quick.click();
   }
-  await page.waitForSelector("nav.nav a", { timeout: 15000 });
+  await page.waitForSelector("nav.nav a", { state: "attached", timeout: 15000 }); // на телефоне меню спрятано
 }
 
-async function runRole(browser, who) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "ru-RU" });
+const TAP_MIN = 44;
+
+/** Видимые кнопки, значки и ссылки ниже 44 px (поля ввода на телефоне уже 44). Возвращает короткие описания. */
+const smallTargets = () => {
+  const out = [];
+  for (const e of document.querySelectorAll("a, button, [role=menuitem], summary, [role=button]")) {
+    if (e.closest(".sr-only") || e.classList.contains("skip-link")) continue;
+    const cs = getComputedStyle(e);
+    if (cs.visibility === "hidden" || cs.display === "none") continue;
+    const r = e.getBoundingClientRect();
+    if (!r.width || !r.height) continue;
+    const iconOnly = e.matches("button.icon-button, a.icon-button");
+    if (r.height < 43.5 || (iconOnly && r.width < 43.5)) {
+      const name = (e.getAttribute("aria-label") || e.textContent || "").trim().replace(/\s+/g, " ").slice(0, 30);
+      out.push(`${e.tagName.toLowerCase()} «${name}» ${Math.round(r.width)}×${Math.round(r.height)}`);
+    }
+  }
+  return [...new Set(out)];
+};
+
+async function runRole(browser, who, mobile = false) {
+  const tag = mobile ? `${who.role} (390)` : who.role;
+  const context = await browser.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 }, locale: "ru-RU" });
   const page = await context.newPage();
   let problems = [];
   let loggedIn = false;
@@ -132,11 +156,23 @@ async function runRole(browser, who) {
     } catch (err) {
       problems.push(`шаг не выполнен: ${String(err.message).split("\n")[0]}`);
     }
-    results.push({ role: who.role, step: name, problems: [...new Set(problems)] });
+    results.push({ role: tag, step: name, problems: [...new Set(problems)] });
     problems = [];
   }
 
+  /** Пункт меню: на телефоне меню сначала выезжает по кнопке в шапке. */
+  const openSection = async (href) => {
+    if (mobile) await page.locator('button[aria-controls="app-menu"]').click();
+    await page.locator(`nav.nav a[href="${href}"]`).click();
+  };
+
   await step("вход", async () => {
+    // на странице входа оба поля помечены «*» и есть пояснение
+    await page.goto(`${BASE}/login`);
+    await page.waitForSelector('input[name="login"]');
+    const marks = await page.locator(".login-card .required-mark").count();
+    if (marks !== 2) problems.push(`на странице входа звёздочек ${marks}, ожидалось 2`);
+    if ((await page.locator(".login-card .hint").count()) !== 1) problems.push("на странице входа нет строки «* — обязательное поле»");
     await login(page, who);
     loggedIn = true;
   });
@@ -149,13 +185,19 @@ async function runRole(browser, who) {
   const links = await page.locator("nav.nav a").evaluateAll((as) => as.map((a) => ({ href: a.getAttribute("href"), label: a.textContent.trim() })));
   for (const { href, label } of links) {
     await step(`раздел «${label}»`, async () => {
-      await page.locator(`nav.nav a[href="${href}"]`).click();
+      await openSection(href);
       await page.waitForURL(`**${href}`);
       await page.locator("main h1").first().waitFor({ timeout: 15000 });
       // в демо-данных у этих списков есть записи: ждём, пока они появятся (иначе дальше проверять нечего)
       if (LISTS.has(href)) await page.locator(`main a[href^="${href}/"]`).first().waitFor({ timeout: 15000 });
       if (TABBED.has(href)) await page.locator("main button[aria-pressed]").first().waitFor({ timeout: 15000 });
     });
+
+    if (mobile) {
+      await step(`  зоны нажатия не ниже ${TAP_MIN} px в «${label}»`, async () => {
+        for (const s of await page.evaluate(smallTargets)) problems.push(`мала зона нажатия: ${s}`);
+      });
+    }
 
     // вкладки списка (со счётчиками): пройти каждую, это только фильтр
     const tabs = page.locator("main button[aria-pressed]");
@@ -178,7 +220,9 @@ async function runRole(browser, who) {
     if (SEARCHABLE.has(href)) {
       await step(`  поиск и фильтр подряд в «${label}»`, async () => {
         const search = page.locator(".filter-bar input[type=search]");
+        await search.waitFor({ state: "visible", timeout: 15000 });
         const select = page.locator(".filter-bar select").first();
+        if (mobile) await page.locator(".filter-toggle").click(); // на телефоне фильтры в раскрывающемся блоке
         const value = await select.locator("option").nth(1).getAttribute("value");
         await search.fill("0"); // цифра есть в номерах, договорах и датах: список не пустой
         await select.selectOption(value); // сразу, не дожидаясь задержки поиска
@@ -188,6 +232,9 @@ async function runRole(browser, who) {
         if (keys.filter((k) => k !== "q" && k !== "tab").length < 1) problems.push(`фильтр пропал из адреса: ?${keys.join("&")}`);
         await page.locator(".filter-reset").click(); // сброс возвращает чистый список для следующих шагов
         await page.waitForFunction(() => ![...new URL(location.href).searchParams.keys()].some((k) => k !== "tab"), null, { timeout: 5000 });
+        // список перечитывается без фильтров: дальше шаги берут ссылку на карточку из свежего списка, а не из отфильтрованного
+        await page.waitForTimeout(400);
+        await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'), null, { timeout: 8000 });
       });
     }
 
@@ -209,7 +256,7 @@ async function runRole(browser, who) {
   if (who.role === "chief") {
     for (const id of ["in_progress", "in_review", "overdue", "done"]) {
       await step(`  карточка дашборда «${id}»: число равно строкам списка`, async () => {
-        await page.locator('nav.nav a[href="/dashboard"]').click();
+        await openSection("/dashboard");
         const card = page.locator(`[data-testid="stat-${id}"]`);
         await card.waitFor({ state: "visible", timeout: 15000 });
         const shown = Number((await card.locator(".stat-value").innerText()).trim());
@@ -222,6 +269,45 @@ async function runRole(browser, who) {
         if (rows !== shown) problems.push(`на карточке ${shown}, в списке ${rows} строк`);
       });
     }
+  }
+
+  // журнал: у проекта значения «было → стало», у исполнителя подпись роли «Начальник отдела»
+  if (!mobile && who.role !== "executor") {
+    await step("журнал: значения проекта и роль «Начальник отдела»", async () => {
+      // записи отбираются фильтром: новые события (в том числе от других проверок) уводят их с первой страницы
+      const rowsOf = async (action) => {
+        await page.goto(`${BASE}/journal?action=${action}`);
+        await page.locator("main tbody tr").first().waitFor({ timeout: 15000 });
+        return page.locator("main tbody tr").evaluateAll((trs) =>
+          trs.map((tr) => ({ details: tr.querySelector("td:last-child")?.textContent ?? "", who: tr.querySelector("td:nth-child(2)")?.textContent ?? "" })),
+        );
+      };
+      const project = await rowsOf("project_updated");
+      for (const r of project) if (!r.details.includes("→")) problems.push(`у «Проект изменён» нет «было → стало»: «${r.details.trim()}»`);
+      const progress = await rowsOf("order_progress_changed"); // это делает исполнитель
+      if (!progress.some((r) => r.who.includes("Начальник отдела"))) problems.push("у исполнителя нет подписи «Начальник отдела»");
+      if (progress.some((r) => /Исполнитель$/.test(r.who.trim()))) problems.push("у исполнителя осталась подпись «Исполнитель»");
+    });
+  }
+
+  // окно «Новое поручение» (только открыть и закрыть): «*» у суть, ответственного, «кто дал» и срока; «Проект» по желанию без неё
+  if (who.role === "assistant") {
+    await step("окно «Новое поручение»: звёздочки у обязательных полей", async () => {
+      await openSection("/assignments");
+      await page.getByRole("button", { name: "Новое поручение" }).click();
+      const dialog = page.locator('[role="dialog"]');
+      await dialog.locator('select[data-field="assignee"] option').nth(1).waitFor({ state: "attached", timeout: 15000 });
+      const starred = await dialog.locator(".field-wrap").evaluateAll((ws) =>
+        ws.filter((w) => w.querySelector(".required-mark")).map((w) => w.querySelector("[data-field]").getAttribute("data-field")),
+      );
+      if (starred.join() !== "title,assignee,givenBy,due") problems.push(`звёздочки у полей: ${starred.join() || "нет"}`);
+      const notAria = await dialog.locator(".field-wrap:has(.required-mark) [data-field]:not([aria-required=true])").count();
+      if (notAria) problems.push("у обязательного поля нет aria-required");
+      if (await dialog.locator("[required]").count()) problems.push("у поля поставлен атрибут required");
+      if ((await dialog.locator(".required-note").count()) !== 1) problems.push("в окне нет строки «* — обязательное поле»");
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "detached" });
+    });
   }
 
   await step("колокольчик", async () => {
@@ -247,10 +333,13 @@ const browser = await chromium.launch({
 
 try {
   for (const who of ROLES) {
-    console.log(`\n${who.role} (${PASSWORD ? who.login : "быстрый вход"})`);
+    console.log(`\n${who.role} (${PASSWORD ? who.login : "быстрый вход"}), десктоп и 390`);
     const from = results.length;
     await runRole(browser, who);
+    await runRole(browser, who, true);
+    let shown = "";
     for (const r of results.slice(from)) {
+      if (r.role !== shown) console.log(`  — ${(shown = r.role)}`);
       console.log(`  ${r.problems.length ? "✗" : "✓"} ${r.step}`);
       for (const p of r.problems) console.log(`      - ${p}`);
     }

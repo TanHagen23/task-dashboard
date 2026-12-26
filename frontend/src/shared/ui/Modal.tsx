@@ -1,11 +1,11 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { t } from "../../i18n";
 import { errorText } from "../api/errorText";
 import { fieldOfError } from "../api/errorFields";
 import { InModalContext, markShownInline } from "../api/inlineErrors";
 import { useToast } from "../toast/useToast";
-import { FormProblemContext, type FormProblem } from "./Field";
+import { FormProblemContext, RequiredFieldsContext, type FormProblem } from "./Field";
 import "./modal.css";
 
 const FIELDS = 'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])';
@@ -217,6 +217,12 @@ export function ModalForm({
   const [busy, setBusy] = useState(false);
   // новый объект на каждую ошибку: фокус переводится и когда текст тот же, что в прошлый раз
   const [problem, setProblem] = useState<FormProblem | null>(null);
+  // сколько в окне обязательных полей (их регистрирует Field): если есть, под заголовком строка «* — обязательное поле»
+  const [requiredCount, setRequiredCount] = useState(0);
+  const registerRequired = useCallback(() => {
+    setRequiredCount((n) => n + 1);
+    return () => setRequiredCount((n) => n - 1);
+  }, []);
   const toast = useToast();
   const form = useRef<HTMLFormElement>(null);
   const submitButton = useRef<HTMLButtonElement>(null);
@@ -253,7 +259,10 @@ export function ModalForm({
   return (
     <form ref={form} className="modal-form" onSubmit={submit} noValidate>
       <div className="modal-body">
-        <FormProblemContext.Provider value={problem}>{children}</FormProblemContext.Provider>
+        {requiredCount > 0 && <p className="muted hint required-note">{t("form.requiredNote")}</p>}
+        <RequiredFieldsContext.Provider value={registerRequired}>
+          <FormProblemContext.Provider value={problem}>{children}</FormProblemContext.Provider>
+        </RequiredFieldsContext.Provider>
         {problem && !problem.field && (
           <p className="alert" role="alert">
             {problem.text}
