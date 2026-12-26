@@ -26,6 +26,17 @@ export function AppLayout() {
 
   return (
     <div className={menuOpen ? "layout layout-menu-open" : "layout"}>
+      {/* первая остановка Tab на любой странице: мимо меню сразу к содержимому */}
+      <a
+        className="skip-link"
+        href="#content"
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById("content")?.focus();
+        }}
+      >
+        {t("nav.skipToContent")}
+      </a>
       <aside id="app-menu" ref={menu} className="sidebar">
         <div className="sidebar-head">
           <div className="brand">
@@ -42,7 +53,7 @@ export function AppLayout() {
       {/* пока меню открыто поверх, страница под ним недоступна ни мышью, ни клавиатурой */}
       <div className="shell" inert={menuOpen || undefined}>
         <Topbar menuOpen={menuOpen} burger={burger} onMenu={() => setMenuOpen(true)} />
-        <main className="content">
+        <main id="content" className="content" tabIndex={-1}>
           {/* ключ по адресу: после ошибки переход в другой раздел работает */}
           <ErrorBoundary key={pathname}>
             <Outlet />

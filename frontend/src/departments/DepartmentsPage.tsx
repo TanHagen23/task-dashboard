@@ -18,6 +18,13 @@ const num = (value: number, className?: string) => (
   </span>
 );
 
+const LEGEND = [
+  ["work", "departments.inWork"],
+  ["review", "departments.inReview"],
+  ["overdue", "departments.overdue"],
+  ["done", "departments.done"],
+] as const;
+
 /** Полоса загрузки: сегменты как на дашборде; весь трек — самый загруженный отдел, поэтому длины сравнимы. */
 function LoadBar({ d, max }: { d: DepartmentStats; max: number }) {
   if (d.total === 0) return <span className="muted">{t("departments.loadEmpty")}</span>;
@@ -43,7 +50,6 @@ function LoadBar({ d, max }: { d: DepartmentStats; max: number }) {
           )}
         </span>
       </span>
-      <strong className="load-total">{d.total}</strong>
     </span>
   );
 }
@@ -71,6 +77,7 @@ function columns(max: number): Column<DepartmentStats>[] {
     { key: "inReview", header: t("departments.inReview"), className: "col-count", cell: (d) => num(d.inReview) },
     { key: "overdue", header: t("departments.overdue"), className: "col-count", cell: (d) => num(d.overdue, "dept-overdue") },
     { key: "done", header: t("departments.done"), className: "col-count", cell: (d) => num(d.done) },
+    { key: "total", header: t("departments.total"), className: "col-count", cell: (d) => num(d.total) },
     { key: "load", header: t("departments.load"), className: "col-load", cell: (d) => <LoadBar d={d} max={max} /> },
   ];
 }
@@ -80,6 +87,15 @@ export function DepartmentsPage() {
   const list = useApi<{ items: DepartmentStats[] }>("/api/departments");
   return (
     <Page title={t("departments.title")} subtitle={t("departments.subtitle")}>
+      {/* цвета полосы «Загрузка» названы словами: цвет не единственный носитель смысла */}
+      <ul className="load-legend" aria-label={t("departments.legend")}>
+        {LEGEND.map(([kind, key]) => (
+          <li key={kind}>
+            <span className={`load-swatch load-${kind}`} aria-hidden="true" />
+            {t(key)}
+          </li>
+        ))}
+      </ul>
       <Loaded query={list}>
         {({ items }) => (
           <DataTable

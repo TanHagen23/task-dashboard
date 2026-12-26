@@ -64,6 +64,13 @@ type Person struct {
 	Department string `json:"department,omitempty"`
 }
 
+// ListFilters — из чего выбирать в фильтрах списков: ответственные, отделы и проекты (названия).
+type ListFilters struct {
+	Assignees   []Person `json:"assignees"`
+	Departments []string `json:"departments"`
+	Projects    []string `json:"projects"`
+}
+
 type AssignmentOptions struct {
 	Today     string   `json:"today"` // ГГГГ-ММ-ДД, «сегодня» по Душанбе: раньше срок ставить нельзя
 	Executors []Person `json:"executors"`

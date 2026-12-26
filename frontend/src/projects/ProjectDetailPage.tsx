@@ -14,7 +14,7 @@ import { Modal } from "../shared/ui/Modal";
 import { EmptyState } from "../shared/ui/State";
 import { describeChange } from "./changes";
 import { ProjectForm } from "./ProjectForm";
-import { ProjectProgress, ProjectStatusBadge } from "./parts";
+import { ProjectProgress, ProjectStatusBadge, responsibleOf } from "./parts";
 import type { ProjectDetail, ProjectEvent } from "./types";
 import "../assignments/assignments.css";
 import "./projects.css";
@@ -121,8 +121,8 @@ function Fields({ p }: { p: ProjectDetail }) {
       <dd>{p.contract}</dd>
       <dt>{t("project.stage")}</dt>
       <dd>{p.stage}</dd>
-      <dt>{t("project.department")}</dt>
-      <dd>{p.department ?? none}</dd>
+      <dt>{t("project.head")}</dt>
+      <dd>{responsibleOf(p) || none}</dd>
       <dt>{t("project.status")}</dt>
       <dd>
         <ProjectStatusBadge status={p.status} />

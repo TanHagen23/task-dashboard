@@ -1,4 +1,14 @@
 export type AssignmentStatus = "new" | "in_progress" | "in_review" | "done";
+
+/** Значения фильтра «Статус» в списках; «overdue» считает сервер (срок прошёл, не исполнено). */
+export const STATUS_FILTER_VALUES = ["new", "in_progress", "in_review", "done", "overdue"] as const;
+
+/** Из чего выбирать в фильтрах списков (GET /api/assignments/filters). Исполнитель получает только своё. */
+export interface ListFilters {
+  assignees: { id: number; fullName: string; department?: string }[];
+  departments: string[];
+  projects: string[];
+}
 export type Bucket = AssignmentStatus | "overdue";
 
 // Действия над поручением. Какие доступны, говорит сервер (поле allowed карточки и строки списка).

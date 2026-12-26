@@ -54,9 +54,13 @@ func TestDashboard(t *testing.T) {
 	if d.Total != 9 || !reflect.DeepEqual(d.Segments, wantSegments) || d.InReviewOverdue != 1 {
 		t.Errorf("total=%d segments=%v inReviewOverdue=%d", d.Total, d.Segments, d.InReviewOverdue)
 	}
-	// карточка «В работе»: все в статусе «в работе» (3), из них просрочено 1; просроченное новое не входит
-	if d.InProgress != 3 || d.InProgressOverdue != 1 {
-		t.Errorf("в работе=%d, из них просрочено=%d", d.InProgress, d.InProgressOverdue)
+	// карточки и круг берут числа из одних и тех же групп: сумма групп равна всему числу поручений
+	sum := 0
+	for _, n := range d.Segments {
+		sum += n
+	}
+	if sum != d.Total || sum != len(d.Items) {
+		t.Errorf("сумма групп %d, всего %d, строк %d", sum, d.Total, len(d.Items))
 	}
 	wantDepartments := []models.DepartmentCount{{Name: "В", Count: 4}, {Name: "Б", Count: 3}, {Name: "А", Count: 2}}
 	if !reflect.DeepEqual(d.Departments, wantDepartments) {

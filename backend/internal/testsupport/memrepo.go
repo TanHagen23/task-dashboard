@@ -386,10 +386,10 @@ func (m *MemRepo) Projects(context.Context) ([]models.Project, error) {
 // withDepartment подставляет название отдела по номеру (как JOIN в настоящем запросе).
 func (m *MemRepo) withDepartment(p models.Project) models.Project {
 	deps, _ := m.Departments(context.Background())
-	p.Department = ""
+	p.Department, p.Head = "", ""
 	for _, d := range deps {
 		if d.ID == p.DepartmentID {
-			p.Department = d.Name
+			p.Department, p.Head = d.Name, d.Head
 		}
 	}
 	return p

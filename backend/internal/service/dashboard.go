@@ -58,12 +58,6 @@ func (s *DashboardService) Get(ctx context.Context) (models.Dashboard, error) {
 	byDepartment := map[string]int{}
 	for _, v := range d.Items {
 		d.Segments[v.Bucket]++
-		if v.Status == domain.StatusInProgress {
-			d.InProgress++
-			if v.Overdue {
-				d.InProgressOverdue++
-			}
-		}
 		if v.Status == domain.StatusInReview && v.Overdue {
 			d.InReviewOverdue++
 		}
@@ -83,31 +77,47 @@ func (s *DashboardService) Get(ctx context.Context) (models.Dashboard, error) {
 	return d, nil
 }
 
-// dashboardNearest — сколько ближайших проектов показывает дашборд.
-const dashboardNearest = 3
+// dashboardProjectRows — сколько проектов показывает таблица дашборда («Все проекты» ведут в полный список).
+const dashboardProjectRows = 8
 
-// dashboardProjects считает блок «Проекты»: сколько проектов в каждом статусе и три ближайших по дате окончания.
-// В «ближайшие» не входят завершённые проекты и проекты без даты окончания (заведённые до даты в карточке).
+// dashboardProjects считает блок «Проекты и компании»: проекты по статусам, число незавершённых и их компаний-партнёров
+// и таблицу незавершённых проектов. Проекты без даты окончания (заведённые до даты в карточке) идут в конце таблицы.
 func dashboardProjects(list []models.Project, today time.Time) models.DashboardProjects {
-	out := models.DashboardProjects{Total: len(list), Counts: map[string]int{}, Nearest: []models.DashboardProject{}}
+	out := models.DashboardProjects{Total: len(list), Counts: map[string]int{}, Items: []models.DashboardProject{}}
 	for _, status := range domain.ProjectStatuses {
 		out.Counts[status] = 0
 	}
 	var open []models.Project
+	partners := map[string]bool{}
 	for _, p := range list {
 		out.Counts[p.Status]++
-		if domain.ProjectActive(p.Status) && p.EndOn != nil {
+		if domain.ProjectActive(p.Status) {
 			open = append(open, p)
+			partners[normalizeText(p.Partner)] = true
 		}
 	}
+	out.Active, out.Partners = len(open), len(partners)
 	slices.SortFunc(open, func(a, b models.Project) int {
-		return cmp.Or(a.EndOn.Compare(*b.EndOn), cmp.Compare(a.Name, b.Name), cmp.Compare(a.ID, b.ID))
+		if (a.EndOn == nil) != (b.EndOn == nil) {
+			if a.EndOn == nil {
+				return 1
+			}
+			return -1
+		}
+		if a.EndOn != nil {
+			if c := a.EndOn.Compare(*b.EndOn); c != 0 {
+				return c
+			}
+		}
+		return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(a.ID, b.ID))
 	})
-	for _, p := range open[:min(dashboardNearest, len(open))] {
-		out.Nearest = append(out.Nearest, models.DashboardProject{
-			ID: p.ID, Name: p.Name, Status: p.Status, Progress: p.Progress,
-			EndOn: p.EndOn.Format(time.DateOnly), Deadline: projectDeadline(p.Status, *p.EndOn, today),
-		})
+	for _, p := range open[:min(dashboardProjectRows, len(open))] {
+		row := models.DashboardProject{ID: p.ID, Name: p.Name, Partner: p.Partner, Status: p.Status, Progress: p.Progress}
+		if p.EndOn != nil {
+			row.EndOn = p.EndOn.Format(time.DateOnly)
+			row.Deadline = projectDeadline(p.Status, *p.EndOn, today)
+		}
+		out.Items = append(out.Items, row)
 	}
 	return out
 }

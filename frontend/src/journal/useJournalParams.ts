@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
+import { putParam, useQueryParams } from "../shared/router/useQueryParams";
 
 const SEARCH_DELAY_MS = 300;
 
@@ -9,23 +9,15 @@ const SEARCH_DELAY_MS = 300;
  * Поиск обновляет адрес с задержкой, пока человек печатает, запросы на сервер не уходят.
  */
 export function useJournalParams() {
-  const [params, setParams] = useSearchParams();
+  const { params, update } = useQueryParams();
   const urlQuery = params.get("q") ?? "";
   const [typed, setTyped] = useState(urlQuery);
 
   const set = (changes: Record<string, string>, replace = false) =>
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        for (const [key, value] of Object.entries(changes)) {
-          if (value) next.set(key, value);
-          else next.delete(key);
-        }
-        if (!("page" in changes)) next.delete("page");
-        return next;
-      },
-      { replace },
-    );
+    update((next) => {
+      for (const [key, value] of Object.entries(changes)) putParam(next, key, value);
+      if (!("page" in changes)) next.delete("page");
+    }, replace);
 
   // адрес изменили снаружи («Сбросить», кнопка «назад»): поле поиска показывает то же
   useEffect(() => setTyped(urlQuery), [urlQuery]);
@@ -64,7 +56,9 @@ export function useJournalParams() {
     setPage: (n: number) => set({ page: n > 1 ? String(n) : "" }),
     reset: () => {
       setTyped("");
-      setParams({}, { replace: true });
+      update((next) => {
+        for (const k of [...next.keys()]) next.delete(k);
+      }, true);
     },
   };
 }

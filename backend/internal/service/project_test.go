@@ -267,11 +267,16 @@ func TestDashboardProjects(t *testing.T) {
 	list := []models.Project{
 		{ID: 1, Name: "Д", Status: "on_track", Progress: 10, EndOn: end(30)},
 		{ID: 2, Name: "Б", Status: "at_risk", Progress: 20, EndOn: end(20)},
-		{ID: 3, Name: "А", Status: "completed", Progress: 100, EndOn: end(1)}, // завершён: не «ближайший»
-		{ID: 4, Name: "Г", Status: "delayed", Progress: 30, EndOn: end(15)},   // срок прошёл: ближе всех
-		{ID: 5, Name: "Е", Status: "in_work", Progress: 40},                   // без даты окончания
-		{ID: 6, Name: "В", Status: "in_work", Progress: 50, EndOn: end(20)},   // та же дата, что у «Б»: по названию
+		{ID: 3, Name: "А", Partner: "ООО «Связь»", Status: "completed", Progress: 100, EndOn: end(1)}, // завершён: не в таблице
+		{ID: 4, Name: "Г", Status: "delayed", Progress: 30, EndOn: end(15)},                           // срок прошёл: ближе всех
+		{ID: 5, Name: "Е", Status: "in_work", Progress: 40},                                           // без даты окончания: в конце
+		{ID: 6, Name: "В", Status: "in_work", Progress: 50, EndOn: end(20)},                           // та же дата, что у «Б»: по названию
 		{ID: 7, Name: "Ж", Status: "on_track", Progress: 60, EndOn: end(28)},
+	}
+	for i := range list { // компании: две у незавершённых («ООО «Сеть»» дважды, регистр и пробелы не важны), одна у завершённого
+		if list[i].Partner == "" {
+			list[i].Partner = []string{"ООО «Сеть»", " ооо «сеть» ", "ИП Петров"}[i%3]
+		}
 	}
 	got := dashboardProjects(list, today)
 	if got.Total != 7 || got.Counts["on_track"] != 2 || got.Counts["in_work"] != 2 || got.Counts["delayed"] != 1 ||
@@ -279,19 +284,29 @@ func TestDashboardProjects(t *testing.T) {
 		t.Errorf("по статусам: %+v", got)
 	}
 	var names []string
-	for _, p := range got.Nearest {
+	for _, p := range got.Items {
 		names = append(names, p.Name)
 	}
-	if !slices.Equal(names, []string{"Г", "Б", "В"}) {
-		t.Errorf("ближайшие: %v", names)
+	// завершённый «А» в таблицу не попадает; «Е» без даты окончания последний
+	if !slices.Equal(names, []string{"Г", "Б", "В", "Ж", "Д", "Е"}) {
+		t.Errorf("таблица: %v", names)
 	}
-	if d := got.Nearest[0].Deadline; d == nil || d.Kind != domain.DeadlineOverdue || d.Days != 2 {
+	if got.Active != 6 {
+		t.Errorf("активных проектов: %d", got.Active)
+	}
+	if got.Partners != 2 {
+		t.Errorf("компаний у активных: %d", got.Partners)
+	}
+	if d := got.Items[0].Deadline; d == nil || d.Kind != domain.DeadlineOverdue || d.Days != 2 {
 		t.Errorf("метка у просроченного: %+v", d)
 	}
-	if got.Nearest[1].EndOn != "2026-12-20" || got.Nearest[1].Progress != 20 {
-		t.Errorf("поля строки: %+v", got.Nearest[1])
+	if got.Items[1].EndOn != "2026-12-20" || got.Items[1].Progress != 20 || got.Items[1].Partner == "" {
+		t.Errorf("поля строки: %+v", got.Items[1])
 	}
-	if empty := dashboardProjects(nil, today); empty.Total != 0 || empty.Nearest == nil || len(empty.Counts) != 5 {
+	if last := got.Items[len(got.Items)-1]; last.EndOn != "" || last.Deadline != nil {
+		t.Errorf("проект без даты окончания: %+v", last)
+	}
+	if empty := dashboardProjects(nil, today); empty.Total != 0 || empty.Items == nil || empty.Active != 0 || empty.Partners != 0 || len(empty.Counts) != 5 {
 		t.Errorf("пусто: %+v", empty)
 	}
 }
@@ -393,7 +408,7 @@ func TestSetProjectRules(t *testing.T) {
 	}
 
 	// помощнику действие показывается в allowed, исполнителю и начальнику нет
-	list, _ := e.svc.All(ctx, assistant)
+	list, _ := e.svc.All(ctx, assistant, ListQuery{})
 	if !slices.Contains(list[0].Allowed, domain.CommandProject) {
 		t.Errorf("allowed помощника: %v", list[0].Allowed)
 	}
@@ -471,5 +486,34 @@ func TestProjectCardListsOnlyLiveAssignments(t *testing.T) {
 	// исполнитель чужие поручения проекта через карточку проекта не получит: карточка закрыта ему целиком
 	if _, err := e.projects.Detail(ctx, headB, a); err == nil {
 		t.Error("исполнитель открыл карточку проекта")
+	}
+}
+
+// Ответственный проекта — начальник его отдела; у проекта без отдела ответственного нет.
+// «Последнее обновление» — поле updatedAt: время последнего изменения проекта, в часовом поясе Службы.
+func TestProjectListShowsHeadAndLastUpdate(t *testing.T) {
+	e := newProjectEnv()
+	if _, err := e.projects.Create(ctx, assistant, validProject()); err != nil { // отдел 1 — «Отдел А», начальник «Исполнитель А»
+		t.Fatal(err)
+	}
+	e.repo.ProjectsList = append(e.repo.ProjectsList, models.Project{ID: 90, Name: "Старый", Partner: "ООО", Status: "in_work", UpdatedAt: testNow.Add(-48 * time.Hour)})
+	list, err := e.projects.List(ctx, chief)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byName := map[string]models.ProjectView{}
+	for _, p := range list {
+		byName[p.Name] = p
+	}
+	if p := byName["Связь в горных районах"]; p.Head != "Исполнитель А" || p.Department != "Отдел А" || p.UpdatedAt != "2026-12-17T15:00:00+05:00" {
+		t.Errorf("проект с отделом: head %q, отдел %q, обновлён %q", p.Head, p.Department, p.UpdatedAt)
+	}
+	if p := byName["Старый"]; p.Head != "" || p.UpdatedAt != "2026-12-15T15:00:00+05:00" {
+		t.Errorf("проект без отдела: head %q, обновлён %q", p.Head, p.UpdatedAt)
+	}
+	// то же в карточке
+	d, err := e.projects.Detail(ctx, chief, byName["Связь в горных районах"].ID)
+	if err != nil || d.Head != "Исполнитель А" {
+		t.Errorf("карточка: %+v, %v", d.Head, err)
 	}
 }

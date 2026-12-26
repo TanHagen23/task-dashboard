@@ -8,12 +8,10 @@ type Dashboard struct {
 	Total     int    `json:"total"`
 	// Segments — непересекающиеся сегменты (domain.BucketOf), сумма равна Total.
 	Segments map[domain.Bucket]int `json:"segments"`
-	// InProgress — все поручения в статусе «в работе», в том числе просроченные (новые не входят);
-	// InProgressOverdue — из них с прошедшим сроком. Это карточка «В работе», она не равна секторам
-	// «в работе» и «просрочено» круга: тот сегмент «просрочено» включает ещё и просроченные новые.
-	InProgress        int `json:"inProgress"`
-	InProgressOverdue int `json:"inProgressOverdue"`
-	// InReviewOverdue — «на проверке» с прошедшим сроком: в сегмент «просрочено» они не входят.
+	// Карточки «В работе», «На проверке», «Исполнено» и «Просрочено» берут числа из Segments, как и круг,
+	// поэтому ничего не считается дважды.
+	// InReviewOverdue — «на проверке» с прошедшим сроком: в сегмент «просрочено» они не входят,
+	// карточка «На проверке» показывает их отдельной пометкой.
 	InReviewOverdue int               `json:"inReviewOverdue"`
 	Departments     []DepartmentCount `json:"departments"`
 	Weeks           []WeekCount       `json:"weeks"`

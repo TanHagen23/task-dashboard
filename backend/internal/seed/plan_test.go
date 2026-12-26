@@ -291,3 +291,27 @@ func TestPlanHasJournalCasesAndEveryExecutorHasAssignments(t *testing.T) {
 		}
 	}
 }
+
+// «Последнее обновление» проекта берётся из журнала: у каждого проекта есть запись «изменён», она совпадает с UpdatedAt
+// и сдвигается вместе с днём запуска (дат числами нет).
+func TestPlanProjectLastUpdateIsRelativeToLaunchDay(t *testing.T) {
+	launch := func(now time.Time) []time.Time {
+		var last []time.Time
+		for _, pr := range Build(now).Projects {
+			e := pr.Events[len(pr.Events)-1]
+			if e.Action != domain.ActionProjectUpdated || !e.At.Equal(pr.UpdatedAt) {
+				t.Fatalf("проект %q: последнее событие %q в %v, а UpdatedAt %v", pr.Name, e.Action, e.At, pr.UpdatedAt)
+			}
+			last = append(last, e.At)
+		}
+		return last
+	}
+	a := launch(time.Date(2026, 12, 25, 17, 0, 0, 0, time.UTC))
+	b := launch(time.Date(2027, 3, 1, 17, 0, 0, 0, time.UTC))
+	shift := b[0].Sub(a[0])
+	for i := range a {
+		if b[i].Sub(a[i]) != shift {
+			t.Errorf("проект %d: дата последнего обновления сдвинулась иначе, чем у первого", i)
+		}
+	}
+}

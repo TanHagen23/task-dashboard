@@ -22,6 +22,8 @@ interface Props {
   showEvidence?: boolean;
   /** Своя последняя колонка, например «Обновить статус». */
   extraColumn?: { header: string; render: (a: Assignment) => ReactNode };
+  /** Строка под таблицей внутри карточки, например ссылка «Все поручения». */
+  footer?: ReactNode;
 }
 
 export function deadlineNote(a: Assignment): string | null {
@@ -39,6 +41,7 @@ export function AssignmentTable({
   highlightNew = false,
   showEvidence = false,
   extraColumn,
+  footer,
 }: Props) {
   const navigate = useNavigate();
 
@@ -70,7 +73,7 @@ export function AssignmentTable({
           {items.map((a) => {
             const progress = (
               <div className="progress">
-                <progress max={100} value={a.progress} aria-label={t("assignment.progress")} />
+                <progress max={100} value={a.progress} aria-label={t("assignment.progress")} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={a.progress} />
                 <span>
                   <Count value={a.progress} />%
                 </span>
@@ -135,6 +138,7 @@ export function AssignmentTable({
           })}
         </tbody>
       </table>
+      {footer}
     </div>
   );
 }

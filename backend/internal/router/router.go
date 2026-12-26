@@ -32,6 +32,7 @@ func New(h handler.Handlers, auth middleware.Authenticator) http.Handler {
 	// карточка и действия над поручением; роль проверяет middleware, «своё ли поручение» — сервис
 	any3 := []domain.Role{domain.RoleChief, domain.RoleAssistant, domain.RoleExecutor}
 	assignment := h.Assignments
+	mux.Handle("GET /api/assignments/filters", middleware.RequireRole(auth, http.HandlerFunc(assignment.Filters), any3...))
 	mux.Handle("GET /api/assignments/options", middleware.RequireRole(auth, http.HandlerFunc(assignment.Options), domain.RoleAssistant))
 	mux.Handle("GET /api/assignments/{id}", middleware.RequireRole(auth, http.HandlerFunc(assignment.Detail), any3...))
 	mux.Handle("GET /api/assignments/{id}/submissions/{sid}/file", middleware.RequireRole(auth, http.HandlerFunc(assignment.File), any3...))

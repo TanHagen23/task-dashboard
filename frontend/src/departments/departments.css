@@ -69,10 +69,28 @@
   background: var(--status-done);
 }
 
-.load-total {
-  min-width: var(--space-5);
-  text-align: right;
-  font-variant-numeric: tabular-nums;
+/* легенда над таблицей: цвет и слово */
+.load-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.load-legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.load-swatch {
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: 999px;
 }
 
 /* строки-карточки: счётчики с подписью слева, а не в столбик справа */

@@ -42,7 +42,7 @@ var (
 	ErrFileTooLarge      = rule("file_too_large")
 	ErrFileType          = rule("file_type_not_allowed")
 	ErrFileContent       = rule("file_content_mismatch") // первые байты не совпадают с расширением
-	ErrBadFilter         = rule("bad_filter")            // неизвестное действие или исполнитель в фильтре журнала
+	ErrBadFilter         = rule("bad_filter")            // неверный фильтр: неизвестное действие, исполнитель или статус, «с» позже «по»
 
 	// Проекты и привязка поручения к проекту
 	ErrProjectInvalid          = rule("project_invalid") // нет такого проекта (привязка поручения)

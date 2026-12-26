@@ -86,7 +86,13 @@ func (h *AssignmentHandler) Create(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, err)
 		return
 	}
-	respond.JSON(w, http.StatusCreated, map[string]int{"id": id})
+	// номер нужен окну, чтобы написать в сообщении об успехе «Поручение ПР-2026-016 создано»
+	created, err := h.svc.Detail(r.Context(), user, id)
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	respond.JSON(w, http.StatusCreated, map[string]any{"id": id, "number": created.Number})
 }
 
 // act оборачивает действия без тела запроса: принять, подтвердить, в архив и из архива.

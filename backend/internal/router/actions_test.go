@@ -298,9 +298,16 @@ func TestCreatedAssignmentReachesOnlyItsExecutor(t *testing.T) {
 	app, _ := newAppWithStore(t, newUsers(), false)
 	s := sessions(t, app)
 	rec := jsonReq("POST", "/api/assignments", `{"title":"Проверить связь","assigneeId":4,"givenById":1,"dueOn":"2026-12-30"}`).send(app, s["assistant"])
-	var created struct{ ID int }
+	var created struct {
+		ID     int
+		Number string
+	}
 	if rec.Code != 201 || json.Unmarshal(rec.Body.Bytes(), &created) != nil || created.ID == 0 {
 		t.Fatalf("создание: %d %s", rec.Code, rec.Body)
+	}
+	// ответ несёт номер: по нему окно пишет «Поручение ПР-… создано»
+	if !strings.HasPrefix(created.Number, "ПР-") {
+		t.Errorf("номер в ответе: %q", created.Number)
 	}
 	titles := func(who string) []string {
 		var out struct {

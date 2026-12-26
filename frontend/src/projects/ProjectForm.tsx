@@ -2,7 +2,9 @@ import { useState } from "react";
 import { tryT, t } from "../i18n";
 import { useApi } from "../shared/api/useApi";
 import { Loaded } from "../shared/ui/Loaded";
+import { Field } from "../shared/ui/Field";
 import { ModalForm } from "../shared/ui/Modal";
+import type { FormProblem } from "../shared/ui/Field";
 import { createProject, updateProject } from "./api";
 import { PROJECT_STATUSES, type Project, type ProjectStatus } from "./types";
 import "./projects.css";
@@ -35,7 +37,7 @@ export function ProjectForm({
   );
 }
 
-const problem = (code: string) => tryT(`apiError.${code}`) ?? code;
+const problem = (field: string, code: string): FormProblem => ({ field, text: tryT(`apiError.${code}`) ?? code });
 
 function Fields({
   project,
@@ -60,16 +62,17 @@ function Fields({
   const [description, setDescription] = useState(project?.description ?? "");
 
   // Проверка до запроса; те же правила повторяет сервер и отвечает кодом.
-  function validate(): string | null {
-    if (!name.trim()) return problem("project_name_required");
-    if (!partner.trim()) return problem("project_partner_required");
-    if (!contract.trim()) return problem("project_contract_required");
-    if (!stage.trim()) return problem("project_stage_required");
-    if (!departmentId) return problem("project_department_invalid");
+  function validate(): FormProblem | null {
+    if (!name.trim()) return problem("name", "project_name_required");
+    if (!partner.trim()) return problem("partner", "project_partner_required");
+    if (!contract.trim()) return problem("contract", "project_contract_required");
+    if (!stage.trim()) return problem("stage", "project_stage_required");
+    if (!departmentId) return problem("department", "project_department_invalid");
     // пустое поле дало бы Number("") === 0 и молча сбросило процент
-    if (!/^\d+$/.test(progress.trim()) || Number(progress) > 100) return problem("project_progress_invalid");
-    if (!startOn || !endOn) return t("apiError.bad_date");
-    if (endOn < startOn) return problem("project_dates_order");
+    if (!/^\d+$/.test(progress.trim()) || Number(progress) > 100) return problem("progress", "project_progress_invalid");
+    if (!startOn) return problem("startOn", "bad_date");
+    if (!endOn) return problem("endOn", "bad_date");
+    if (endOn < startOn) return problem("endOn", "project_dates_order");
     return null;
   }
 
@@ -98,8 +101,7 @@ function Fields({
       onCancel={onCancel}
     >
       {legacy && <p className="muted hint">{t("project.legacyHint")}</p>}
-      <label className="field">
-        {t("project.name")}
+      <Field name="name" label={t("project.name")}>
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -108,23 +110,19 @@ function Fields({
           aria-required="true"
           autoFocus
         />
-      </label>
-      <label className="field">
-        {t("project.partner")}
+      </Field>
+      <Field name="partner" label={t("project.partner")}>
         <input value={partner} onChange={(e) => setPartner(e.target.value)} maxLength={150} aria-required="true" />
-      </label>
+      </Field>
       <div className="form-row">
-        <label className="field">
-          {t("project.contract")}
+        <Field name="contract" label={t("project.contract")}>
           <input value={contract} onChange={(e) => setContract(e.target.value)} maxLength={50} aria-required="true" />
-        </label>
-        <label className="field">
-          {t("project.stage")}
+        </Field>
+        <Field name="stage" label={t("project.stage")}>
           <input value={stage} onChange={(e) => setStage(e.target.value)} maxLength={100} aria-required="true" />
-        </label>
+        </Field>
       </div>
-      <label className="field">
-        {t("project.department")}
+      <Field name="department" label={t("project.department")}>
         <select value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} aria-required="true">
           <option value="">{t("project.chooseDepartment")}</option>
           {departments.map((d) => (
@@ -133,10 +131,9 @@ function Fields({
             </option>
           ))}
         </select>
-      </label>
+      </Field>
       <div className="form-row">
-        <label className="field">
-          {t("project.status")}
+        <Field name="status" label={t("project.status")}>
           <select value={status} onChange={(e) => setStatus(e.target.value as ProjectStatus)}>
             {PROJECT_STATUSES.map((s) => (
               <option key={s} value={s}>
@@ -144,9 +141,8 @@ function Fields({
               </option>
             ))}
           </select>
-        </label>
-        <label className="field">
-          {t("project.progress")}, %
+        </Field>
+        <Field name="progress" label={`${t("project.progress")}, %`}>
           <input
             type="number"
             inputMode="numeric"
@@ -157,23 +153,20 @@ function Fields({
             onChange={(e) => setProgress(e.target.value)}
             aria-required="true"
           />
-        </label>
+        </Field>
       </div>
       <p className="muted hint">{t("project.progressHint")}</p>
       <div className="form-row">
-        <label className="field">
-          {t("project.startOn")}
+        <Field name="startOn" label={t("project.startOn")}>
           <input type="date" value={startOn} max={endOn || undefined} onChange={(e) => setStartOn(e.target.value)} aria-required="true" />
-        </label>
-        <label className="field">
-          {t("project.endOn")}
+        </Field>
+        <Field name="endOn" label={t("project.endOn")}>
           <input type="date" value={endOn} min={startOn || undefined} onChange={(e) => setEndOn(e.target.value)} aria-required="true" />
-        </label>
+        </Field>
       </div>
-      <label className="field">
-        {t("project.description")}
+      <Field name="description" label={t("project.description")}>
         <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={1000} />
-      </label>
+      </Field>
       <p className="muted hint">{t("project.descriptionHint")}</p>
     </ModalForm>
   );

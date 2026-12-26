@@ -185,7 +185,7 @@ func TestExecutorSeesOnlyOwnAssignments(t *testing.T) {
 	app := newApp(t, newUsers(), false)
 	for login, id := range map[string]int{"head_a": 3, "head_b": 4} {
 		// параметр в адресе не должен позволить посмотреть чужое
-		rec := do(app, http.MethodGet, "/api/my/assignments?assignee=1", "", signIn(t, app, login))
+		rec := do(app, http.MethodGet, "/api/my/assignments?user=1&executor=1", "", signIn(t, app, login))
 		var out struct {
 			Items []models.AssignmentView `json:"items"`
 		}

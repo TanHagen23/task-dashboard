@@ -1,6 +1,7 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Navigate, useLocation } from "react-router";
 import { t, type MessageKey } from "../i18n";
+import { markShownInline } from "../shared/api/inlineErrors";
 import { ApiError } from "../shared/api/http";
 import { CenterScreen } from "../shared/layout/CenterScreen";
 import { fetchAuthOptions } from "./api";
@@ -17,6 +18,7 @@ export function LoginPage() {
   const [error, setError] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
   const [quick, setQuick] = useState(false);
+  const passwordField = useRef<HTMLInputElement>(null);
 
   // Кнопки быстрого входа появляются, только если сервер запущен с APP_ENV=dev.
   useEffect(() => {
@@ -37,9 +39,16 @@ export function LoginPage() {
     try {
       await action();
     } catch (err) {
+      // ошибка показана под полем, тост её не повторяет
+      markShownInline(err);
       const wrong = err instanceof ApiError && err.code === "invalid_credentials";
       setError(wrong ? "auth.invalidCredentials" : "auth.failed");
       setBusy(false);
+      if (wrong) {
+        // неверный пароль: поле пустое и в фокусе, можно сразу набирать заново
+        setPassword("");
+        passwordField.current?.focus();
+      }
     }
   }
 
@@ -59,8 +68,11 @@ export function LoginPage() {
           <label className="field">
             {t("auth.password")}
             <input
+              ref={passwordField}
               name="password"
               type="password"
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? "login-error" : undefined}
               autoComplete="current-password"
               required
               value={password}
@@ -68,7 +80,7 @@ export function LoginPage() {
             />
           </label>
           {error && (
-            <p className="alert" role="alert">
+            <p id="login-error" className="alert" role="alert">
               {t(error)}
             </p>
           )}

@@ -63,7 +63,7 @@ export function AssignmentDetailPage() {
                 {d.submissions.length === 0 ? (
                   <section className="card card-placeholder">
                     <h2>{t("detail.evidence")}</h2>
-                    <p className="muted">{t("detail.evidenceEmpty")}</p>
+                    <p className="muted">{t(role === "executor" ? "detail.evidenceEmptyOwn" : "detail.evidenceEmpty")}</p>
                   </section>
                 ) : (
                   <section className="card">
@@ -89,8 +89,7 @@ function Fields({ d }: { d: AssignmentDetail }) {
   const note = deadlineNote(d);
   return (
     <dl className="fields">
-      <dt>{t("assignment.number")}</dt>
-      <dd>{d.number}</dd>
+      {/* номер уже в заголовке страницы, в полях его не повторяем */}
       {d.project && (
         <>
           <dt>{t("assignment.project")}</dt>
@@ -125,7 +124,7 @@ function Fields({ d }: { d: AssignmentDetail }) {
       <dt>{t("assignment.progress")}</dt>
       <dd>
         <div className="progress">
-          <progress max={100} value={d.progress} aria-label={t("assignment.progress")} />
+          <progress max={100} value={d.progress} aria-label={t("assignment.progress")} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={d.progress} />
           <span>
             <Count value={d.progress} />%
           </span>

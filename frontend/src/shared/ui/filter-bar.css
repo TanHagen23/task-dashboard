@@ -1,0 +1,223 @@
+/* Панель фильтров (shared/ui/FilterBar). Цвета, отступы и размеры — только переменными из shared/theme/theme.css. */
+
+.filter-bar-wrap {
+  container: filter-bar / inline-size;
+  display: grid;
+  gap: var(--space-4); /* от вкладок до полей */
+}
+
+/* без карточки: поля лежат на фоне страницы. Первый ряд — поиск и select равными колонками, второй — «Срок: с … по …» и «Сбросить» */
+.filter-bar {
+  --filter-gap: var(--space-4);
+  display: grid;
+  grid-template-columns: repeat(var(--filter-cols), minmax(0, 1fr));
+  gap: var(--space-3) var(--filter-gap);
+}
+
+/* на широком экране «ещё» не отдельный блок: его поля — ячейки той же сетки, а подвал занимает целый ряд */
+.filter-more {
+  display: contents;
+}
+
+.filter-toggle {
+  display: none;
+}
+
+.list-search,
+.list-filter {
+  position: relative;
+  min-width: 0;
+}
+
+.list-search .icon {
+  position: absolute;
+  top: 50%;
+  left: var(--space-3);
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.list-search input,
+.list-filter select,
+.list-date input {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--control-height);
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-control);
+  padding: 0 var(--space-3);
+  min-width: 0;
+  color-scheme: dark;
+}
+
+.list-search input {
+  padding-left: var(--space-8);
+}
+
+/* у select справа место под стрелку, текст «Все ответственные» не обрезается */
+.list-filter select {
+  padding-inline: var(--space-2);
+}
+
+.list-filter {
+  display: block;
+}
+
+/* подвал: одна линия «Срок: с [дата] по [дата]» и сразу за ней «Сбросить», во всю ширину сетки */
+.filter-foot {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+
+.list-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.list-period-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.list-date {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.list-date input {
+  width: var(--date-width);
+  padding-inline: var(--space-2);
+}
+
+/* «Сбросить»: маленькая текстовая кнопка с крестиком; без заданных фильтров невидима, но место за ней остаётся */
+.filter-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font: inherit;
+  font-size: 14px;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-control);
+  padding: var(--space-1) var(--space-2);
+  align-self: center;
+  cursor: pointer;
+}
+
+.filter-reset .icon {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.filter-reset:hover {
+  color: var(--text);
+  background: var(--card);
+}
+
+.filter-reset-off {
+  visibility: hidden;
+}
+
+/* без периода кнопка — ещё одна ячейка первого ряда, по ширине содержимого */
+.filter-bar-inline-reset {
+  grid-template-columns: repeat(var(--filter-cols), minmax(0, 1fr)) auto;
+}
+
+/* 768: три колонки, подвал под ними */
+@container filter-bar (max-width: 900px) {
+  .filter-bar {
+    grid-template-columns: repeat(var(--filter-cols-md), minmax(0, 1fr));
+  }
+
+  .filter-bar-inline-reset {
+    grid-template-columns: repeat(var(--filter-cols-md), minmax(0, 1fr)) auto;
+  }
+
+  .list-search {
+    grid-column: span var(--search-span-md);
+  }
+}
+
+/* телефон: поиск и «Фильтры (N)» в одном ряду, остальное раскрывается */
+@container filter-bar (max-width: 560px) {
+  .filter-bar,
+  .filter-bar-inline-reset {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-3);
+  }
+
+  .list-search {
+    grid-column: auto;
+  }
+
+  .filter-toggle {
+    display: block;
+    height: var(--control-height);
+    padding-block: 0;
+  }
+
+  .filter-more {
+    display: none;
+    grid-column: 1 / -1;
+    gap: var(--space-3);
+  }
+
+  .filter-bar-open .filter-more {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .filter-foot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .list-period {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .list-period-title {
+    grid-column: 1 / -1;
+  }
+
+  .list-date {
+    min-width: 0;
+  }
+
+  .list-date input {
+    width: 100%;
+    min-width: 0;
+    flex: 1;
+  }
+
+  /* в раскрытом блоке — обычная маленькая кнопка с рамкой, появляется только когда есть что сбрасывать */
+  .filter-reset {
+    justify-self: start;
+    align-self: flex-start;
+    height: var(--control-height);
+    border: 1px solid var(--border-control);
+    padding-inline: var(--space-3);
+  }
+
+  .filter-reset-off {
+    display: none;
+  }
+}

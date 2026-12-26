@@ -2,8 +2,10 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { createPortal } from "react-dom";
 import { t } from "../../i18n";
 import { errorText } from "../api/errorText";
+import { fieldOfError } from "../api/errorFields";
 import { InModalContext, markShownInline } from "../api/inlineErrors";
 import { useToast } from "../toast/useToast";
+import { FormProblemContext, type FormProblem } from "./Field";
 import "./modal.css";
 
 const FIELDS = 'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])';
@@ -183,6 +185,9 @@ function ModalWindow({
  * после успеха — тост, затем onDone (закрыть окно и обновить данные).
  * Тост об ошибке не показывается: окно помечает ошибку сервера как показанную (markShownInline), слой тостов её пропускает.
  * Обрыв связи остаётся тостом. validate — своя проверка до запроса: вернула текст — запрос не уходит, текст в окне.
+ * Ошибка, которую можно отнести к полю (validate вернула {field, text} или код ответа есть в shared/api/errorFields),
+ * показывается под этим полем (компонент Field), поле получает красную рамку, aria-invalid и aria-describedby,
+ * а фокус переходит на него. Остальные ошибки — абзацем внизу окна, фокус возвращается на кнопку отправки.
  */
 export function ModalForm({
   submitLabel,
@@ -196,10 +201,11 @@ export function ModalForm({
   children,
 }: {
   submitLabel: string;
-  success: string;
+  /** Текст тоста об успехе; функция получает ответ сервера (например, номер нового поручения). */
+  success: string | ((result: never) => string);
   onSubmit: () => Promise<unknown>;
-  /** Проверка полей до отправки: текст ошибки или null. */
-  validate?: () => string | null;
+  /** Проверка полей до отправки: текст ошибки, ошибка с именем поля (`Field name`) или null. */
+  validate?: () => string | FormProblem | null;
   onDone: () => void;
   /** После отказа: например перечитать карточку, статус мог измениться у другого пользователя. */
   onFailed?: () => void;
@@ -209,26 +215,35 @@ export function ModalForm({
   children: ReactNode;
 }) {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  // новый объект на каждую ошибку: фокус переводится и когда текст тот же, что в прошлый раз
+  const [problem, setProblem] = useState<FormProblem | null>(null);
   const toast = useToast();
+  const form = useRef<HTMLFormElement>(null);
+  const submitButton = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!problem) return;
+    const field = problem.field ? form.current?.querySelector<HTMLElement>(`[data-field="${problem.field}"]`) : null;
+    (field ?? submitButton.current)?.focus();
+  }, [problem]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
     const invalid = validate?.();
     if (invalid) {
-      setError(invalid);
+      setProblem(typeof invalid === "string" ? { text: invalid } : { ...invalid });
       return;
     }
     setBusy(true);
-    setError("");
+    setProblem(null);
     try {
-      await onSubmit();
-      toast.success(success);
+      const result = await onSubmit();
+      toast.success(typeof success === "function" ? (success as (r: unknown) => string)(result) : success);
       onDone(); // busy не снимаем: окно закрывается, повторно отправить нельзя
     } catch (err) {
       markShownInline(err);
-      setError(errorText(err));
+      setProblem({ field: fieldOfError(err, form.current), text: errorText(err) });
       setBusy(false);
       onFailed?.();
     }
@@ -236,12 +251,12 @@ export function ModalForm({
 
   // noValidate: сообщения о пустых полях даёт сервер, на русском и в одном стиле
   return (
-    <form className="modal-form" onSubmit={submit} noValidate>
+    <form ref={form} className="modal-form" onSubmit={submit} noValidate>
       <div className="modal-body">
-        {children}
-        {error && (
+        <FormProblemContext.Provider value={problem}>{children}</FormProblemContext.Provider>
+        {problem && !problem.field && (
           <p className="alert" role="alert">
-            {error}
+            {problem.text}
           </p>
         )}
       </div>
@@ -249,7 +264,7 @@ export function ModalForm({
         <button type="button" className="button" onClick={onCancel} data-autofocus={focusCancel || undefined}>
           {t("action.cancel")}
         </button>
-        <button type="submit" className="button button-primary" disabled={busy}>
+        <button ref={submitButton} type="submit" className="button button-primary" disabled={busy}>
           {busy ? t("action.sending") : submitLabel}
         </button>
       </footer>

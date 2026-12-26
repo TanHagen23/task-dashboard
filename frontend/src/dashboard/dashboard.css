@@ -13,6 +13,11 @@
   gap: var(--page-gap);
 }
 
+/* пять карточек: в работе, на проверке, просрочено, исполнено, проекты */
+.stats {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
 /* --- карточки с крупными цифрами --- */
 
 .stat-label {
@@ -38,6 +43,41 @@
 .stat-alert {
   color: var(--status-overdue);
   font-weight: 600;
+}
+
+/* ссылка под таблицей на дашборде */
+.table-footer {
+  margin: var(--space-4) 0 0;
+}
+
+/* карточка-ссылка на список */
+.stat-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 150ms ease;
+}
+
+.stat-link:hover {
+  border-color: var(--accent);
+}
+
+/* «На проверке» ждёт решения начальника: янтарная, пока там что-то есть */
+.stat-review {
+  border-color: color-mix(in srgb, var(--status-review) 55%, var(--border));
+  background: color-mix(in srgb, var(--status-review) 8%, var(--card));
+}
+
+.stat-review .stat-value {
+  color: var(--status-review);
+}
+
+.stat-review:hover {
+  border-color: var(--status-review);
+}
+
+.stat-overdue .stat-value {
+  color: var(--status-overdue);
 }
 
 /* --- диаграммы --- */
@@ -209,6 +249,11 @@
 
 .projects-block {
   display: grid;
+  gap: var(--page-gap);
+}
+
+.projects-summary {
+  display: grid;
   gap: var(--space-4);
 }
 
@@ -224,19 +269,12 @@
   color: var(--accent);
 }
 
-.projects-block-subtitle {
-  margin: var(--space-2) 0 0;
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--text-muted);
-}
-
 .projects-block-note,
-.projects-block p {
+.projects-summary p {
   margin: 0;
 }
 
-.projects-block ul {
+.projects-summary ul {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -279,40 +317,6 @@
   line-height: 1.2;
 }
 
-/* ближайшие: название, статус, полоса, срок — в одну строку, на узком экране переносятся */
-.project-nearest {
-  display: grid;
-}
-
-.project-nearest li {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) auto minmax(120px, 1fr) minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-3) var(--space-4);
-  padding: var(--space-3) 0;
-  border-top: 1px solid var(--border);
-}
-
-.project-nearest li:first-child {
-  border-top: 0;
-  padding-top: 0;
-}
-
-.project-nearest li:last-child {
-  padding-bottom: 0;
-}
-
-.project-nearest-name {
-  color: var(--text);
-  font-weight: 600;
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
-
-.project-nearest-name:hover {
-  color: var(--accent);
-}
-
 /* --- таблица: статус рядом с полоской --- */
 
 .table-card h2 {
@@ -327,6 +331,17 @@
 }
 
 /* --- уже 1000px: кольцо на всю ширину, остальное по два --- */
+
+/* пять карточек в ряд, пока им хватает места; уже — по две, пятая на всю ширину */
+@container (max-width: 880px) {
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stats > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
 
 @container (max-width: 1000px) {
   .charts {
@@ -346,19 +361,6 @@
 
   .project-tiles {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  /* строка проекта: название на всю ширину, под ним статус, полоса и срок */
-  .project-nearest li {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  .project-nearest-name {
-    grid-column: 1 / -1;
-  }
-
-  .project-nearest li > :nth-child(4) {
-    grid-column: 1 / -1;
   }
 }
 
@@ -435,6 +437,12 @@
   }
   .stats > :nth-child(3) {
     --delay: 120ms;
+  }
+  .stats > :nth-child(4) {
+    --delay: 150ms;
+  }
+  .stats > :nth-child(5) {
+    --delay: 180ms;
   }
   .charts > :nth-child(1) {
     --delay: 180ms;

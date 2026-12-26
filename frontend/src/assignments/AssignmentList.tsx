@@ -1,80 +1,133 @@
-import { useState, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useEffect, useState, type ReactNode } from "react";
+import { Link } from "react-router";
 import { t } from "../i18n";
+import { putParam, useQueryParams } from "../shared/router/useQueryParams";
 import { useToast } from "../shared/toast/useToast";
 import { Count } from "../shared/ui/Count";
 import type { Column } from "../shared/ui/DataTable";
 import { Icon, type IconName } from "../shared/ui/Icon";
+import type { ToolbarDate, ToolbarFilter } from "../shared/ui/FilterBar";
 import { acceptAssignment, archiveAssignment, unarchiveAssignment } from "./api";
 import { deadlineNote } from "./AssignmentTable";
 import { DueDate } from "./DueDate";
 import { StatusBadge } from "./StatusBadge";
-import type { AssignmentListItem } from "./types";
+import { STATUS_FILTER_VALUES, type AssignmentListItem } from "./types";
 import "./assignments.css";
 
 // Списки «Поручения» и «Мои поручения»: колонки, иконки действий и фильтры.
 
 export type ListTab = "all" | "review" | "archive";
 
-/** Вкладка, поиск и отдел живут в адресе: после карточки «назад» возвращает к тому же виду. */
+const SEARCH_DELAY_MS = 300;
+
+/** Параметры адреса, которые уходят на сервер как фильтр (порядок постоянный: тот же вид — тот же запрос). */
+/** Календарный день ГГГГ-ММ-ДД, существующий в календаре, иначе пусто. */
+const validDay = (v: string | null): string => {
+  if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return "";
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v ? v : "";
+};
+
+const FILTER_KEYS = ["q", "status", "assignee", "dept", "project", "from", "to"] as const;
+
+/**
+ * Вкладка, поиск и фильтры (статус, ответственный, отдел, проект, срок с … по …) живут в адресе
+ * (?tab=&q=&status=&assignee=&dept=&project=&from=&to=): после карточки «назад» возвращает к тому же виду.
+ * Фильтрует сервер: query — готовая строка запроса для GET /api/assignments (и /archive, /api/my/assignments).
+ * Вкладка в запрос не входит: это вид одного списка, она работает вместе с фильтрами.
+ * Поиск обновляет адрес с задержкой, пока человек печатает, запросы не уходят.
+ */
 export function useListParams(tabs: readonly ListTab[]) {
-  const [params, setParams] = useSearchParams();
+  const { params, update } = useQueryParams();
   const raw = params.get("tab") ?? "all";
   const tab: ListTab = tabs.includes(raw as ListTab) ? (raw as ListTab) : "all";
-  const set = (key: string, value: string) =>
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (value) next.set(key, value);
-        else next.delete(key);
-        return next;
-      },
-      // ввод в поиске не плодит записи в истории браузера, смена вкладки — да
-      { replace: key !== "tab" },
-    );
-  return {
-    tab,
-    query: params.get("q") ?? "",
+  const urlQuery = params.get("q") ?? "";
+  const [typed, setTyped] = useState(urlQuery);
+
+  // ввод в поиске и фильтры не плодят записи в истории браузера, смена вкладки — да
+  const set = (key: string, value: string) => update((next) => putParam(next, key, value), key !== "tab");
+
+  // адрес изменили снаружи («Сбросить», кнопка «назад»): поле поиска показывает то же
+  useEffect(() => setTyped(urlQuery), [urlQuery]);
+  useEffect(() => {
+    if (typed.trim() === urlQuery) return;
+    const timer = window.setTimeout(() => set("q", typed.trim()), SEARCH_DELAY_MS);
+    return () => window.clearTimeout(timer);
+    // set собирается заново на каждый рендер, а нужен только текст поиска
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [typed, urlQuery]);
+
+  // Адрес могут набрать руками: то, что сервер не примет (чужой статус, не дата, не число), считается пустым,
+  // иначе вместо списка была бы ошибка 422.
+  const from = validDay(params.get("from"));
+  const to = validDay(params.get("to"));
+  const filters = {
+    query: urlQuery,
+    status: (STATUS_FILTER_VALUES as readonly string[]).includes(params.get("status") ?? "") ? params.get("status")! : "",
+    assignee: /^[1-9]\d{0,9}$/.test(params.get("assignee") ?? "") ? params.get("assignee")! : "",
     department: params.get("dept") ?? "",
     project: params.get("project") ?? "",
+    from: from && to && from > to ? "" : from,
+    to,
+  };
+  const query = new URLSearchParams(
+    Object.entries({ q: filters.query, status: filters.status, assignee: filters.assignee, dept: filters.department, project: filters.project, from: filters.from, to: filters.to }).filter(
+      ([, v]) => v,
+    ),
+  ).toString();
+
+  return {
+    tab,
+    ...filters,
+    typed,
+    query,
+    /** Задано хоть одно условие: поиск, статус, ответственный, отдел, проект или срок. */
+    filtered: query !== "",
+    setTyped,
     setTab: (v: string) => set("tab", v === "all" ? "" : v),
-    setQuery: (v: string) => set("q", v),
+    setStatus: (v: string) => set("status", v),
+    setAssignee: (v: string) => set("assignee", v),
     setDepartment: (v: string) => set("dept", v),
     setProject: (v: string) => set("project", v),
-    /** Сбросить поиск, отдел и проект одним изменением адреса (вкладка остаётся). */
-    reset: () =>
-      setParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
-          next.delete("q");
-          next.delete("dept");
-          next.delete("project");
-          return next;
-        },
-        { replace: true },
-      ),
+    setFrom: (v: string) => set("from", v),
+    setTo: (v: string) => set("to", v),
+    /** Сбросить поиск и все фильтры одним изменением адреса (вкладка остаётся). */
+    reset: () => {
+      setTyped("");
+      update((next) => {
+        for (const k of FILTER_KEYS) next.delete(k);
+      }, true);
+    },
   };
 }
 
-const normalize = (s: string) => s.toLocaleLowerCase("ru").replaceAll("ё", "е").trim();
+/** «?строка» к адресу API или пусто. */
+export const withQuery = (path: string, query: string) => (query ? `${path}?${query}` : path);
 
-/** Поиск по номеру и сути, фильтры по отделу и проекту. Работают вместе с вкладкой. */
-export function matches(a: AssignmentListItem, query: string, department: string, project = ""): boolean {
-  if (department && a.department !== department) return false;
-  if (project && a.project !== project) return false;
-  const q = normalize(query);
-  return !q || normalize(a.number).includes(q) || normalize(a.title).includes(q);
+/** Пункты фильтра: «все» и значения; выбранное из адреса остаётся в списке, даже если сервер его не назвал. */
+export function optionsWith(all: string, values: { value: string; label: string }[], current: string) {
+  const list = [{ value: "", label: all }, ...values];
+  return current && !list.some((o) => o.value === current) ? [...list, { value: current, label: current }] : list;
 }
 
-const distinct = (values: string[]) => [...new Set(values)].filter(Boolean).sort((a, b) => a.localeCompare(b, "ru"));
+/** Фильтр «Статус»: четыре хранимых статуса и «Просрочено» (срок прошёл, не исполнено; считает сервер). */
+export const statusFilter = (view: { status: string; setStatus: (v: string) => void }): ToolbarFilter => ({
+  id: "status",
+  label: t("list.statusFilter"),
+  value: view.status,
+  options: optionsWith(
+    t("list.allStatuses"),
+    STATUS_FILTER_VALUES.map((s) => ({ value: s, label: t(`status.${s}`) })),
+    view.status,
+  ),
+  onChange: view.setStatus,
+});
 
-export function departmentsOf(lists: AssignmentListItem[][]): string[] {
-  return distinct(lists.flat().map((a) => a.department));
-}
-
-export function projectsOf(lists: AssignmentListItem[][]): string[] {
-  return distinct(lists.flat().map((a) => a.project ?? ""));
-}
+/** Поля «Срок с … по …». Одна дата не может быть позже другой. */
+export const periodDates = (view: { from: string; to: string; setFrom: (v: string) => void; setTo: (v: string) => void }): ToolbarDate[] => [
+  { id: "from", label: t("list.dueFrom"), value: view.from, max: view.to || undefined, onChange: view.setFrom },
+  { id: "to", label: t("list.dueTo"), value: view.to, min: view.from || undefined, onChange: view.setTo },
+];
 
 /** Колонки таблицы поручений. department: колонка «Отдел» (у исполнителя он один, колонки нет). */
 export function assignmentColumns({
@@ -133,7 +186,7 @@ export function assignmentColumns({
       className: "col-progress",
       cell: (a) => (
         <div className="progress">
-          <progress max={100} value={a.progress} aria-label={t("assignment.progress")} />
+          <progress max={100} value={a.progress} aria-label={t("assignment.progress")} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={a.progress} />
           <span>
             <Count value={a.progress} />%
           </span>

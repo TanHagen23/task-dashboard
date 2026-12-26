@@ -40,23 +40,23 @@ func TestArchive(t *testing.T) {
 		t.Fatal(err)
 	}
 	// из основных списков пропало, в архиве есть
-	if all, _ := e.svc.All(ctx, chief); !slices.Equal(ids(all), []int{2}) {
+	if all, _ := e.svc.All(ctx, chief, ListQuery{}); !slices.Equal(ids(all), []int{2}) {
 		t.Errorf("основной список: %v", ids(all))
 	}
-	if mine, _ := e.svc.Mine(ctx, headA); !slices.Equal(ids(mine), []int{2}) {
+	if mine, _ := e.svc.Mine(ctx, headA, ListQuery{}); !slices.Equal(ids(mine), []int{2}) {
 		t.Errorf("«Мои поручения»: %v", ids(mine))
 	}
-	archive, err := e.svc.Archived(ctx, assistant)
+	archive, err := e.svc.Archived(ctx, assistant, ListQuery{})
 	if err != nil || !slices.Equal(ids(archive), []int{1}) || archive[0].ArchivedAt == "" {
 		t.Fatalf("архив: %+v %v", archive, err)
 	}
 	if !slices.Equal(archive[0].Allowed, []domain.Command{domain.CommandUnarchive}) {
 		t.Errorf("помощнику в архиве доступно: %v", archive[0].Allowed)
 	}
-	if list, _ := e.svc.Archived(ctx, chief); len(list) != 1 || len(list[0].Allowed) != 0 {
+	if list, _ := e.svc.Archived(ctx, chief, ListQuery{}); len(list) != 1 || len(list[0].Allowed) != 0 {
 		t.Errorf("начальнику в архиве: %+v", list)
 	}
-	_, err = e.svc.Archived(ctx, headA)
+	_, err = e.svc.Archived(ctx, headA, ListQuery{})
 	is(t, err, models.ErrForbidden)
 
 	// карточка открывается по прямой ссылке, действий нет, кроме возврата у помощника
@@ -76,13 +76,13 @@ func TestArchive(t *testing.T) {
 	if err := e.svc.Unarchive(ctx, assistant, 1); err != nil {
 		t.Fatal(err)
 	}
-	if all, _ := e.svc.All(ctx, chief); !slices.Equal(ids(all), []int{1, 2}) {
+	if all, _ := e.svc.All(ctx, chief, ListQuery{}); !slices.Equal(ids(all), []int{1, 2}) {
 		t.Errorf("после возврата: %v", ids(all))
 	}
-	if list, _ := e.svc.Archived(ctx, assistant); len(list) != 0 {
+	if list, _ := e.svc.Archived(ctx, assistant, ListQuery{}); len(list) != 0 {
 		t.Errorf("архив после возврата: %v", ids(list))
 	}
-	if all, _ := e.svc.All(ctx, assistant); !slices.Equal(all[0].Allowed, []domain.Command{domain.CommandArchive, domain.CommandProject}) {
+	if all, _ := e.svc.All(ctx, assistant, ListQuery{}); !slices.Equal(all[0].Allowed, []domain.Command{domain.CommandArchive, domain.CommandProject}) {
 		t.Errorf("после возврата снова можно в архив: %v", all[0].Allowed)
 	}
 

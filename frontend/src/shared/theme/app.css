@@ -128,7 +128,7 @@ a.button {
   font-size: 16px;
   color: var(--text);
   background: var(--bg);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   border-radius: var(--radius-control);
   padding: var(--space-2) var(--space-3);
   /* не шире своей колонки: иначе длинные пункты списка растягивают окно */
@@ -138,6 +138,44 @@ a.button {
 
 .field textarea {
   resize: vertical;
+}
+
+/* поле с ошибкой: красная рамка и подпись под полем (shared/ui/Field) */
+.field-wrap {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.field input[aria-invalid="true"],
+.field select[aria-invalid="true"],
+.field textarea[aria-invalid="true"] {
+  border-color: var(--status-overdue);
+}
+
+.field-error {
+  margin: 0;
+  font-size: 14px;
+  color: var(--status-overdue);
+}
+
+/* «Перейти к содержимому»: видна только при фокусе с клавиатуры */
+.skip-link {
+  position: fixed;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 200;
+  padding: var(--space-2) var(--space-4);
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: var(--radius-control);
+  transform: translateY(calc(-100% - var(--space-4)));
+}
+
+.skip-link:focus {
+  transform: none;
 }
 
 .alert {
@@ -519,6 +557,10 @@ html {
 }
 
 /* поля 32–40px задаются здесь, чтобы их получали и экраны «нет доступа» и «ошибка» */
+.content:focus {
+  outline: none; /* фокус после «Перейти к содержимому» — рамка вокруг всей страницы не нужна */
+}
+
 .content {
   flex: 1;
   padding: var(--page-pad);

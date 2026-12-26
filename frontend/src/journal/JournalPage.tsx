@@ -5,7 +5,7 @@ import type { ProjectChange } from "../projects/types";
 import { formatDate, formatDateTime } from "../shared/format";
 import { Page } from "../shared/layout/Page";
 import { DataTable, type Column } from "../shared/ui/DataTable";
-import { ListToolbar } from "../shared/ui/ListToolbar";
+import { FilterBar } from "../shared/ui/FilterBar";
 import { Pagination } from "../shared/ui/Pagination";
 import { EmptyState, ErrorState, LoadingState, NoMatchState } from "../shared/ui/State";
 import type { JournalEntry } from "./types";
@@ -128,7 +128,7 @@ export function JournalPage() {
 
   return (
     <Page title={t("journal.title")} subtitle={t("journal.subtitle")}>
-      <ListToolbar
+      <FilterBar
         search={view.typed}
         onSearch={view.setTyped}
         searchPlaceholder={t("journal.searchPlaceholder")}
@@ -162,6 +162,8 @@ export function JournalPage() {
           { id: "from", label: t("journal.from"), value: view.from, max: view.to || undefined, onChange: view.setFrom },
           { id: "to", label: t("journal.to"), value: view.to, min: view.from || undefined, onChange: view.setTo },
         ]}
+        onReset={view.reset}
+        canReset={view.filtered}
       />
       {state.status === "loading" && <LoadingState />}
       {state.status === "error" && <ErrorState onRetry={retry} />}

@@ -92,8 +92,9 @@ var users = []UserPlan{
 }
 
 // projectSpec — проект. Дни — от сегодняшнего: startAgo и createdAgo назад, endIn вперёд (отрицательное — срок прошёл),
-// updatedAgo — когда обновляли последний раз. prevStatus и prevProgress (если заданы) — каким проект был до этого обновления:
-// из них собирается запись «изменён» в истории.
+// updatedAgo — когда обновляли последний раз. prevStatus и prevProgress — каким проект был до этого обновления:
+// из них собирается запись «изменён» в истории (она есть у каждого проекта, иначе «Последнее обновление» совпало бы с датой
+// создания). Пустой prevStatus — статус не менялся, в записи только процент.
 type projectSpec struct {
 	name, partner, contract, stage string
 	dept                           int
@@ -109,11 +110,11 @@ type projectSpec struct {
 // Компании и договоры вымышленные.
 var projectSpecs = []projectSpec{
 	{"Модернизация магистральной сети", "ООО «Сигнал-Строй»", "Д-2026/014", "Монтаж оборудования", 0, "in_work", 68, 130, 45,
-		"Замена магистральных узлов и прокладка новых линий между районными центрами.", 134, 2, "", 0},
+		"Замена магистральных узлов и прокладка новых линий между районными центрами.", 134, 2, "", 62},
 	{"Связь в горных районах", "ООО «Высота-Связь»", "Д-2026/021", "Строительство вышек", 1, "at_risk", 32, 150, 20,
 		"Вышки и базовые станции для посёлков, где сейчас нет устойчивой связи. Есть риск не успеть до снега.", 155, 5, "delayed", 35},
 	{"Единый центр обращений", "АО «Контакт-Сервис»", "Д-2026/009", "Опытная эксплуатация", 2, "on_track", 84, 200, 12,
-		"Единый номер и рабочие места операторов для приёма обращений абонентов.", 205, 1, "", 0},
+		"Единый номер и рабочие места операторов для приёма обращений абонентов.", 205, 1, "", 78},
 	{"Резервное электропитание узлов связи", "ООО «ЭнергоУзел»", "Д-2026/017", "Поставка оборудования", 0, "delayed", 46, 140, -3,
 		"Источники бесперебойного питания и аккумуляторы для узлов связи. Поставка оборудования отстаёт от графика.", 145, 3, "in_work", 50},
 	{"Обновление сайта и онлайн-обращения", "ООО «Веб-Студия Линия»", "Д-2026/025", "Разработка", 5, "delayed", 55, 90, 60,
@@ -314,14 +315,13 @@ func Build(now time.Time) Plan {
 			CreatedAt: created, UpdatedAt: updated,
 			Events: []EventPlan{{Actor: ActorAssistant, Action: domain.ActionProjectCreated, At: created, Details: map[string]any{}}},
 		}
+		var changes []map[string]string
 		if ps.prevStatus != "" {
-			changes := []map[string]string{
-				{"field": "status", "from": ps.prevStatus, "to": ps.status},
-				{"field": "progress", "from": strconv.Itoa(ps.prevProgress), "to": strconv.Itoa(ps.progress)},
-			}
-			pr.Events = append(pr.Events, EventPlan{Actor: ActorAssistant, Action: domain.ActionProjectUpdated, At: updated,
-				Details: map[string]any{"changes": changes}})
+			changes = append(changes, map[string]string{"field": "status", "from": ps.prevStatus, "to": ps.status})
 		}
+		changes = append(changes, map[string]string{"field": "progress", "from": strconv.Itoa(ps.prevProgress), "to": strconv.Itoa(ps.progress)})
+		pr.Events = append(pr.Events, EventPlan{Actor: ActorAssistant, Action: domain.ActionProjectUpdated, At: updated,
+			Details: map[string]any{"changes": changes}})
 		p.Projects = append(p.Projects, pr)
 	}
 

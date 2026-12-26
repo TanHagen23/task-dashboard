@@ -4,80 +4,106 @@ import { useUser } from "../auth/AuthContext";
 import { t } from "../i18n";
 import { errorText } from "../shared/api/errorText";
 import { useApi } from "../shared/api/useApi";
+import { useKeptApi } from "../shared/api/useKeptApi";
 import { useToast } from "../shared/toast/useToast";
 import { DataTable } from "../shared/ui/DataTable";
-import { ListToolbar } from "../shared/ui/ListToolbar";
-import { Loaded } from "../shared/ui/Loaded";
-import { EmptyState, NoMatchState } from "../shared/ui/State";
+import { FilterBar, type ToolbarFilter } from "../shared/ui/FilterBar";
+import { EmptyState, ErrorState, LoadingState, NoMatchState } from "../shared/ui/State";
 import { Page } from "../shared/layout/Page";
 import { acceptAssignment } from "./api";
-import { assignmentColumns, matches, RowActions, useListParams } from "./AssignmentList";
+import { assignmentColumns, optionsWith, periodDates, RowActions, statusFilter, useListParams, withQuery } from "./AssignmentList";
 import { DueDate } from "./DueDate";
-import type { Assignment, AssignmentListItem } from "./types";
+import type { Assignment, AssignmentListItem, ListFilters } from "./types";
 
 const detailPath = (id: number) => `/my/${id}`;
 const TABS = ["all", "review"] as const;
 
-// Список исполнителя: только свои поручения, без архивных. Отдел один, поэтому без колонки и фильтра отдела.
+// Список исполнителя: только свои поручения, без архивных. Отдел и ответственный у него один, поэтому колонки отдела
+// и фильтров по отделу и ответственному нет; остальное, как в «Поручениях»: статус, проект, срок с … по …, поиск.
+// Фильтрует сервер, условия лежат в адресе и работают вместе с вкладкой.
 export function MyAssignmentsPage() {
   const { department } = useUser();
-  const list = useApi<{ items: AssignmentListItem[] }>("/api/my/assignments");
   const view = useListParams(TABS);
+  const list = useKeptApi<{ items: AssignmentListItem[] }>(withQuery("/api/my/assignments", view.query));
+  // полоса «Новое поручение» не зависит от фильтров: новое нужно принять, даже если список отфильтрован
+  const fresh = useKeptApi<{ items: AssignmentListItem[] }>("/api/my/assignments?status=new");
+  const options = useApi<ListFilters>("/api/assignments/filters");
+  const reload = () => {
+    list.reload();
+    fresh.reload();
+  };
+
+  const projects = options.status === "ready" ? options.data.projects : [];
+  const filters: ToolbarFilter[] = [
+    statusFilter(view),
+    ...(projects.length > 0 || view.project
+      ? [
+          {
+            id: "project",
+            label: t("assignment.project"),
+            value: view.project,
+            options: optionsWith(t("list.allProjects"), projects.map((p) => ({ value: p, label: p })), view.project),
+            onChange: view.setProject,
+          },
+        ]
+      : []),
+  ];
+
+  const items = list.status === "ready" ? list.data.items : [];
+  const review = items.filter((a) => a.status === "in_review");
+  const rows = view.tab === "review" ? review : items;
+  const empty = view.filtered ? (
+    <NoMatchState onReset={view.reset} />
+  ) : view.tab === "review" ? (
+    <EmptyState inline title={t("emptyState.myReview.title")} hint={t("emptyState.myReview.hint")} />
+  ) : (
+    <EmptyState inline title={t("emptyState.myAssignments.title")} hint={t("emptyState.myAssignments.hint")} />
+  );
 
   return (
     <Page
       title={t("myAssignments.title")}
       subtitle={department ? `${t("myAssignments.department")}: ${department}` : undefined}
     >
-      <Loaded query={list}>
-        {({ items }) => {
-          const all = items.filter((a) => matches(a, view.query, ""));
-          const review = all.filter((a) => a.status === "in_review");
-          const rows = view.tab === "review" ? review : all;
-          const empty = view.query ? (
-            <NoMatchState onReset={view.reset} />
-          ) : view.tab === "review" ? (
-            <EmptyState inline title={t("emptyState.myReview.title")} hint={t("emptyState.myReview.hint")} />
-          ) : (
-            <EmptyState inline title={t("emptyState.myAssignments.title")} hint={t("emptyState.myAssignments.hint")} />
-          );
-          return (
-            <>
-              {items
-                .filter((a) => a.status === "new")
-                .map((a) => (
-                  <NewAssignmentBanner key={a.id} assignment={a} onAccepted={list.reload} />
-                ))}
-              <ListToolbar
-                tabsLabel={t("assignmentsPage.tabsLabel")}
-                tabs={[
-                  { id: "all", label: t("assignmentsPage.tabAll"), count: all.length },
-                  { id: "review", label: t("assignmentsPage.tabReview"), count: review.length },
-                ]}
-                tab={view.tab}
-                onTab={view.setTab}
-                search={view.query}
-                onSearch={view.setQuery}
-              />
-              <DataTable
-                label={t("myAssignments.title")}
-                rows={rows}
-                rowKey={(a) => a.id}
-                rowHref={(a) => detailPath(a.id)}
-                rowClassName={(a) => (a.status === "new" ? "row-new" : undefined)}
-                empty={empty}
-                columns={assignmentColumns({
-                  detailPath,
-                  department: false,
-                  evidence: false,
-                  actions: (a) => <RowActions a={a} detailPath={detailPath} onChanged={list.reload} />,
-                })}
-              />
-              <p className="muted">{t("myAssignments.footnote")}</p>
-            </>
-          );
-        }}
-      </Loaded>
+      {fresh.status === "ready" &&
+        fresh.data.items.map((a) => <NewAssignmentBanner key={a.id} assignment={a} onAccepted={reload} />)}
+      <FilterBar
+        tabsLabel={t("assignmentsPage.tabsLabel")}
+        tabs={[
+          { id: "all", label: t("assignmentsPage.tabAll"), count: list.status === "ready" ? items.length : undefined },
+          { id: "review", label: t("assignmentsPage.tabReview"), count: list.status === "ready" ? review.length : undefined },
+        ]}
+        tab={view.tab}
+        onTab={view.setTab}
+        search={view.typed}
+        onSearch={view.setTyped}
+        filters={filters}
+        datesLabel={t("list.duePeriod")}
+        dates={periodDates(view)}
+        onReset={view.reset}
+        canReset={view.filtered}
+      />
+      {list.status === "loading" && <LoadingState />}
+      {list.status === "error" && <ErrorState onRetry={list.retry} />}
+      {list.status === "ready" && (
+        <div aria-busy={list.updating} className={list.updating ? "list-updating" : undefined}>
+          <DataTable
+            label={t("myAssignments.title")}
+            rows={rows}
+            rowKey={(a) => a.id}
+            rowHref={(a) => detailPath(a.id)}
+            rowClassName={(a) => (a.status === "new" ? "row-new" : undefined)}
+            empty={empty}
+            columns={assignmentColumns({
+              detailPath,
+              department: false,
+              evidence: false,
+              actions: (a) => <RowActions a={a} detailPath={detailPath} onChanged={reload} />,
+            })}
+          />
+        </div>
+      )}
+      <p className="muted">{t("myAssignments.footnote")}</p>
     </Page>
   );
 }

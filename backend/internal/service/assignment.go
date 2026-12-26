@@ -26,6 +26,7 @@ type assignmentRepo interface {
 	History(ctx context.Context, id int) ([]models.Event, error)
 	Executors(ctx context.Context) ([]models.Person, error)
 	Chiefs(ctx context.Context) ([]models.Person, error)
+	Departments(ctx context.Context) ([]models.Department, error)
 	Apply(ctx context.Context, id int, decide func(models.Assignment) (models.Change, error)) error
 	Create(ctx context.Context, year int, in models.NewAssignment) (int, error)
 	ProjectByID(ctx context.Context, id int) (models.Project, error)
@@ -60,37 +61,50 @@ const (
 
 // --- чтение ---
 
-// All — все поручения, кроме архивных (начальник Службы и помощник).
-func (s *AssignmentService) All(ctx context.Context, actor models.User) ([]models.AssignmentListItem, error) {
+// All — все поручения, кроме архивных (начальник Службы и помощник), отобранные по фильтру q.
+func (s *AssignmentService) All(ctx context.Context, actor models.User, q ListQuery) ([]models.AssignmentListItem, error) {
 	if actor.Role == domain.RoleExecutor {
 		return nil, models.ErrForbidden
+	}
+	f, err := newListFilter(q)
+	if err != nil {
+		return nil, err
 	}
 	list, err := s.repo.All(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return s.items(actor, list), nil
+	return s.items(actor, f.narrow(list, clock.Today(s.clock))), nil
 }
 
-// Mine — только поручения этого исполнителя, кроме архивных.
-func (s *AssignmentService) Mine(ctx context.Context, actor models.User) ([]models.AssignmentListItem, error) {
+// Mine — только поручения этого исполнителя, кроме архивных, по фильтру q. Чужие недоступны и через фильтр:
+// список строится по пользователю из сессии, а условия только сужают его.
+func (s *AssignmentService) Mine(ctx context.Context, actor models.User, q ListQuery) ([]models.AssignmentListItem, error) {
+	f, err := newListFilter(q)
+	if err != nil {
+		return nil, err
+	}
 	list, err := s.repo.ByAssignee(ctx, actor.ID)
 	if err != nil {
 		return nil, err
 	}
-	return s.items(actor, list), nil
+	return s.items(actor, f.narrow(list, clock.Today(s.clock))), nil
 }
 
-// Archived — архив (начальник Службы и помощник).
-func (s *AssignmentService) Archived(ctx context.Context, actor models.User) ([]models.AssignmentListItem, error) {
+// Archived — архив (начальник Службы и помощник), по фильтру q.
+func (s *AssignmentService) Archived(ctx context.Context, actor models.User, q ListQuery) ([]models.AssignmentListItem, error) {
 	if actor.Role == domain.RoleExecutor {
 		return nil, models.ErrForbidden
+	}
+	f, err := newListFilter(q)
+	if err != nil {
+		return nil, err
 	}
 	list, err := s.repo.Archived(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return s.items(actor, list), nil
+	return s.items(actor, f.narrow(list, clock.Today(s.clock))), nil
 }
 
 // items — строки списка с действиями, доступными этому пользователю.

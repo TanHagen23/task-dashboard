@@ -12,8 +12,13 @@ import (
 )
 
 // Поручения проекта считаются без архивных (как на дашборде и в списках).
+// Ответственный — начальник отдела проекта (исполнитель отдела); «последнее обновление» — дата последней записи
+// о проекте в журнале (создан, изменён), а при её отсутствии p.updated_at.
 const selectProject = `SELECT p.id, p.name, p.partner, p.contract, p.stage, COALESCE(p.department_id, 0), COALESCE(d.name, ''),
-		p.status, p.progress, p.start_on, p.end_on, p.description, p.created_at, p.updated_at,
+		COALESCE((SELECT h.full_name FROM users h WHERE h.department_id = p.department_id AND h.role = 'executor'
+			ORDER BY h.id LIMIT 1), ''),
+		p.status, p.progress, p.start_on, p.end_on, p.description, p.created_at,
+		COALESCE((SELECT max(l.created_at) FROM activity_log l WHERE l.entity_type = 'project' AND l.entity_id = p.id), p.updated_at),
 		(SELECT count(*) FROM project_orders po JOIN orders o ON o.id = po.order_id
 			WHERE po.project_id = p.id AND o.archived_at IS NULL)
 	FROM projects p
@@ -21,7 +26,7 @@ const selectProject = `SELECT p.id, p.name, p.partner, p.contract, p.stage, COAL
 
 func scanProject(row interface{ Scan(...any) error }) (models.Project, error) {
 	var p models.Project
-	err := row.Scan(&p.ID, &p.Name, &p.Partner, &p.Contract, &p.Stage, &p.DepartmentID, &p.Department,
+	err := row.Scan(&p.ID, &p.Name, &p.Partner, &p.Contract, &p.Stage, &p.DepartmentID, &p.Department, &p.Head,
 		&p.Status, &p.Progress, &p.StartOn, &p.EndOn, &p.Description, &p.CreatedAt, &p.UpdatedAt, &p.Assignments)
 	return p, err
 }

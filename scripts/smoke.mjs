@@ -1,4 +1,5 @@
-// Smoke-тест: вход под тремя ролями и обход всех разделов. Только чтение: ничего не создаёт и не меняет.
+// Smoke-тест: вход под тремя ролями и обход всех разделов. Только чтение: ничего не создаёт и не меняет
+// (поиск и фильтры меняют лишь адрес страницы).
 //   npm run smoke
 // Приложение должно быть запущено (npm run dev) на уже посеянной базе.
 //
@@ -33,6 +34,8 @@ const ERROR_TEXT =
 // списки, у которых есть карточки, и списки с вкладками (адреса меню)
 const LISTS = new Set(["/assignments", "/projects", "/my"]);
 const TABBED = new Set(["/assignments", "/my"]);
+// списки с поиском и фильтрами в адресе: проверяется, что поиск не затирает фильтр, выбранный сразу после ввода
+const SEARCHABLE = new Set(["/assignments", "/my", "/journal", "/projects"]);
 
 const results = []; // { role, step, problems[] }
 
@@ -171,6 +174,23 @@ async function runRole(browser, who) {
       await settle(page);
     }
 
+    // поиск пишется в адрес с задержкой 300 мс; фильтр, выбранный сразу после ввода, не должен из адреса пропасть
+    if (SEARCHABLE.has(href)) {
+      await step(`  поиск и фильтр подряд в «${label}»`, async () => {
+        const search = page.locator(".filter-bar input[type=search]");
+        const select = page.locator(".filter-bar select").first();
+        const value = await select.locator("option").nth(1).getAttribute("value");
+        await search.fill("0"); // цифра есть в номерах, договорах и датах: список не пустой
+        await select.selectOption(value); // сразу, не дожидаясь задержки поиска
+        await page.waitForTimeout(900); // задержка поиска прошла, адрес записан
+        const keys = await page.evaluate(() => [...new URL(location.href).searchParams.keys()]);
+        if (!keys.includes("q")) problems.push(`в адресе нет поиска: ?${keys.join("&")}`);
+        if (keys.filter((k) => k !== "q" && k !== "tab").length < 1) problems.push(`фильтр пропал из адреса: ?${keys.join("&")}`);
+        await page.locator(".filter-reset").click(); // сброс возвращает чистый список для следующих шагов
+        await page.waitForFunction(() => ![...new URL(location.href).searchParams.keys()].some((k) => k !== "tab"), null, { timeout: 5000 });
+      });
+    }
+
     // карточка: первая ссылка на поручение или проект из списка
     if (LISTS.has(href)) {
       const card = page.locator(`main a[href^="${href}/"]`).first();
@@ -181,6 +201,25 @@ async function runRole(browser, who) {
         await card.click();
         await page.waitForURL(`**${to}`);
         await page.locator("main h1, main h2").first().waitFor({ timeout: 15000 });
+      });
+    }
+  }
+
+  // карточки дашборда: число на карточке равно числу строк в списке по её ссылке (обе стороны считают по одним группам)
+  if (who.role === "chief") {
+    for (const id of ["in_progress", "in_review", "overdue", "done"]) {
+      await step(`  карточка дашборда «${id}»: число равно строкам списка`, async () => {
+        await page.locator('nav.nav a[href="/dashboard"]').click();
+        const card = page.locator(`[data-testid="stat-${id}"]`);
+        await card.waitFor({ state: "visible", timeout: 15000 });
+        const shown = Number((await card.locator(".stat-value").innerText()).trim());
+        await card.click();
+        await page.waitForURL("**/assignments**");
+        // список подгружается после перехода: ждём нужное число строк, а не любое
+        const count = () => document.querySelectorAll("main tbody tr:not(.data-table-empty)").length;
+        await page.waitForFunction((n) => document.querySelectorAll("main tbody tr:not(.data-table-empty)").length === n, shown, { timeout: 8000 }).catch(() => {});
+        const rows = await page.evaluate(count);
+        if (rows !== shown) problems.push(`на карточке ${shown}, в списке ${rows} строк`);
       });
     }
   }

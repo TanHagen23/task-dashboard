@@ -284,7 +284,7 @@ func TestDashboardHasProjectsBlockOnlyForChief(t *testing.T) {
 	app, _, s := storeWithProject(t)
 	rec := jsonReq("GET", "/api/dashboard", "").send(app, s["chief"])
 	d := decode[models.Dashboard](t, rec.Body)
-	if d.Projects.Total != 1 || d.Projects.Counts["in_work"] != 1 || len(d.Projects.Nearest) != 1 || d.Projects.Nearest[0].EndOn != "2027-02-01" {
+	if d.Projects.Total != 1 || d.Projects.Counts["in_work"] != 1 || len(d.Projects.Items) != 1 || d.Projects.Items[0].EndOn != "2027-02-01" || d.Projects.Active != 1 || d.Projects.Partners != 1 {
 		t.Errorf("блок проектов: %+v", d.Projects)
 	}
 	for _, who := range []string{"assistant", "head_a"} {

@@ -1,19 +1,21 @@
 import { useState, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link } from "react-router";
+import { putParam, useQueryParams } from "../shared/router/useQueryParams";
 import { useUser } from "../auth/AuthContext";
 import { DueDate } from "../assignments/DueDate";
 import { t } from "../i18n";
 import { useApi } from "../shared/api/useApi";
 import { Page } from "../shared/layout/Page";
+import { formatDate } from "../shared/format";
 import { Count } from "../shared/ui/Count";
 import { DataTable, type Column } from "../shared/ui/DataTable";
 import { Icon } from "../shared/ui/Icon";
-import { ListToolbar } from "../shared/ui/ListToolbar";
+import { FilterBar } from "../shared/ui/FilterBar";
 import { Loaded } from "../shared/ui/Loaded";
 import { Modal } from "../shared/ui/Modal";
 import { EmptyState, NoMatchState } from "../shared/ui/State";
 import { ProjectForm } from "./ProjectForm";
-import { ProjectProgress, ProjectStatusBadge } from "./parts";
+import { ProjectProgress, ProjectStatusBadge, responsibleOf } from "./parts";
 import { PROJECT_STATUSES, type Project, type ProjectStatus } from "./types";
 import "./projects.css";
 
@@ -21,34 +23,32 @@ const detailPath = (p: Project) => `/projects/${p.id}`;
 
 const normalize = (s: string) => s.toLocaleLowerCase("ru").replaceAll("ё", "е").trim();
 
-/** Поиск по названию, компании, договору, этапу и отделу; фильтр по статусу. Работают вместе. */
-function matches(p: Project, query: string, status: string): boolean {
+/** Поиск по названию, компании, договору, этапу, отделу и ответственному; фильтры по статусу и компании. Работают вместе. */
+function matches(p: Project, query: string, status: string, partner: string): boolean {
   if (status && p.status !== status) return false;
+  if (partner && p.partner !== partner) return false;
   const q = normalize(query);
-  return !q || [p.name, p.partner, p.contract, p.stage, p.department ?? ""].some((v) => normalize(v).includes(q));
+  return !q || [p.name, p.partner, p.contract, p.stage, p.department ?? "", p.head ?? ""].some((v) => normalize(v).includes(q));
 }
 
-/** Поиск и статус живут в адресе (?q=&status=): после карточки «назад» возвращает к тому же виду. */
+/** Поиск, статус и компания живут в адресе (?q=&status=&partner=): после карточки «назад» возвращает к тому же виду. */
 function useProjectParams() {
-  const [params, setParams] = useSearchParams();
+  const { params, update } = useQueryParams();
   const raw = params.get("status") ?? "";
   const status: ProjectStatus | "" = (PROJECT_STATUSES as readonly string[]).includes(raw) ? (raw as ProjectStatus) : "";
-  const set = (key: string, value: string) =>
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (value) next.set(key, value);
-        else next.delete(key);
-        return next;
-      },
-      { replace: true }, // ввод в поиске не плодит записи в истории браузера
-    );
+  // ввод в поиске не плодит записи в истории браузера
+  const set = (key: string, value: string) => update((next) => putParam(next, key, value), true);
   return {
     query: params.get("q") ?? "",
     status,
+    partner: params.get("partner") ?? "",
     setQuery: (v: string) => set("q", v),
     setStatus: (v: string) => set("status", v),
-    reset: () => setParams(new URLSearchParams(), { replace: true }),
+    setPartner: (v: string) => set("partner", v),
+    reset: () =>
+      update((next) => {
+        for (const k of [...next.keys()]) next.delete(k);
+      }, true),
   };
 }
 
@@ -83,13 +83,15 @@ function columns(actions: (p: Project) => ReactNode): Column<Project>[] {
       ),
     },
     {
-      key: "department",
-      header: t("project.departmentShort"),
-      className: "col-department",
+      key: "responsible",
+      header: t("project.headShort"),
+      className: "col-responsible col-tight",
+      // начальник отдела, под ним отдел мелко (в подсказке то же целиком, как «начальник · отдел»)
       cell: (p) =>
-        p.department ? (
-          <span className="cell-department" title={p.department}>
-            {p.department}
+        p.head || p.department ? (
+          <span className="cell-stack" title={responsibleOf(p)}>
+            {p.head && <span>{p.head}</span>}
+            {p.department && <small className="cell-department">{p.department}</small>}
           </span>
         ) : (
           <span className="muted">—</span>
@@ -110,13 +112,21 @@ function columns(actions: (p: Project) => ReactNode): Column<Project>[] {
     {
       key: "endOn",
       header: t("project.endOn"),
-      className: "col-fit",
+      className: "col-fit col-tight",
       cell: (p) => (p.endOn ? <DueDate a={{ dueOn: p.endOn, deadline: p.deadline }} /> : <span className="muted">—</span>),
+    },
+    {
+      // дата последнего изменения проекта (по журналу); время в карточке
+      key: "updatedAt",
+      header: t("project.lastUpdate"),
+      label: t("project.lastUpdateShort"),
+      className: "col-fit col-updated col-tight",
+      cell: (p) => formatDate(p.updatedAt.slice(0, 10)),
     },
     {
       key: "assignments",
       header: t("project.assignments"),
-      className: "col-count",
+      className: "col-count col-tight",
       cell: (p) =>
         p.assignments > 0 ? <Count value={p.assignments} /> : <span className="muted">{t("project.noAssignments")}</span>,
     },
@@ -167,11 +177,14 @@ export function ProjectsPage() {
     <Page title={t("project.title")} subtitle={t("project.subtitle")} actions={newButton}>
       <Loaded query={list}>
         {({ items }) => {
-          const rows = items.filter((p) => matches(p, view.query, view.status));
-          const filtered = Boolean(view.query || view.status);
+          const rows = items.filter((p) => matches(p, view.query, view.status, view.partner));
+          const filtered = Boolean(view.query || view.status || view.partner);
+          // компании из самих проектов; выбранная из адреса остаётся в списке, даже если такой компании уже нет
+          const partners = [...new Set(items.map((p) => p.partner).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ru"));
+          if (view.partner && !partners.includes(view.partner)) partners.push(view.partner);
           return (
             <>
-              <ListToolbar
+              <FilterBar
                 search={view.query}
                 onSearch={view.setQuery}
                 searchPlaceholder={t("project.searchPlaceholder")}
@@ -186,7 +199,16 @@ export function ProjectsPage() {
                     ],
                     onChange: view.setStatus,
                   },
+                  {
+                    id: "partner",
+                    label: t("list.partnerFilter"),
+                    value: view.partner,
+                    options: [{ value: "", label: t("list.allPartners") }, ...partners.map((x) => ({ value: x, label: x }))],
+                    onChange: view.setPartner,
+                  },
                 ]}
+                onReset={view.reset}
+                canReset={filtered}
               />
               <DataTable
                 label={t("project.tableLabel")}

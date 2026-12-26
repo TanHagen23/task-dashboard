@@ -27,8 +27,8 @@
   place-items: center;
   border-radius: 999px;
   background: var(--status-overdue);
-  color: var(--text);
-  font-size: 11px;
+  color: var(--bg); /* тёмная цифра на красном: 5,2:1 (белая давала 3,6:1) */
+  font-size: 12px;
   font-weight: 700;
   line-height: 1;
   font-variant-numeric: tabular-nums;

@@ -71,6 +71,7 @@ export function StatusDonut({ data }: { data: Dashboard }) {
           ))}
         </ul>
       </div>
+      <p className="muted chart-note">{t("dashboard.groupsNote")}</p>
     </div>
   );
 }

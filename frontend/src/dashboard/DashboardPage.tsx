@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { AssignmentTable } from "../assignments/AssignmentTable";
 import { t } from "../i18n";
 import { formatTime } from "../shared/format";
@@ -11,6 +12,9 @@ import { StatusDonut } from "./StatusDonut";
 import { useDashboard } from "./useDashboard";
 import { WeekColumns } from "./WeekColumns";
 import "./dashboard.css";
+
+// В таблице под диаграммами — самые срочные; полный список на странице «Поручения»
+const DASHBOARD_ROWS = 7;
 
 export function DashboardPage() {
   const { data, failed, retry } = useDashboard();
@@ -39,11 +43,18 @@ export function DashboardPage() {
           </section>
           <ProjectsBlock projects={data.projects} />
           <AssignmentTable
-            items={data.items}
+            items={data.items.slice(0, DASHBOARD_ROWS)}
             showAssignee
             statusBesideProgress
             title={t("dashboard.assignmentsTable")}
             detailPath={(id) => `/assignments/${id}`}
+            footer={
+              <p className="table-footer">
+                <Link to="/assignments">
+                  {t("dashboard.allAssignments")} · {data.items.length}
+                </Link>
+              </p>
+            }
           />
         </DashboardGrid>
       )}

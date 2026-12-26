@@ -16,13 +16,14 @@ export interface Project {
   stage: string;
   departmentId?: number; // нет у проектов, заведённых до карточки проекта
   department?: string;
+  head?: string; // ответственный: начальник отдела проекта
   status: ProjectStatus;
   progress: number;
   startOn?: string; // ГГГГ-ММ-ДД
   endOn?: string;
   deadline?: Deadline; // метка у даты окончания; нет у завершённого проекта
   description: string;
-  updatedAt: string; // RFC 3339, время Службы
+  updatedAt: string; // «Последнее обновление»: последнее изменение проекта по журналу, RFC 3339, время Службы
   assignments: number; // поручений в проекте, архивные не считаются
   allowed: ProjectCommand[];
 }
@@ -61,9 +62,12 @@ export interface ProjectInput {
   description: string;
 }
 
-/** Блок «Проекты» на дашборде (поле projects ответа GET /api/dashboard). */
+/** Блок «Проекты и компании» и карточка «Проекты» на дашборде (поле projects ответа GET /api/dashboard). */
 export interface DashboardProjects {
   total: number;
+  active: number; // проекты не в статусе «завершён»
+  partners: number; // разных компаний-партнёров у активных проектов
   counts: Record<ProjectStatus, number>;
-  nearest: { id: number; name: string; status: ProjectStatus; progress: number; endOn: string; deadline?: Deadline }[];
+  /** Незавершённые проекты: ближайшая дата окончания первой, без даты в конце. */
+  items: { id: number; name: string; partner: string; status: ProjectStatus; progress: number; endOn?: string; deadline?: Deadline }[];
 }

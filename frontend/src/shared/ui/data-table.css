@@ -162,9 +162,7 @@
   }
 }
 
-/* --- панель над таблицей (shared/ui/ListToolbar) --- */
-
-/* --- вкладки над таблицей --- */
+/* --- вкладки над таблицей (панель фильтров — shared/ui/filter-bar.css) --- */
 
 .tabs {
   display: flex;
@@ -179,7 +177,8 @@
   background: transparent;
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
-  padding: var(--space-2) var(--space-4);
+  padding: 0 var(--space-4);
+  height: var(--control-height);
   cursor: pointer;
 }
 
@@ -200,86 +199,16 @@
   font-weight: 500;
 }
 
-
-.list-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+/* пока по новому фильтру грузится список, прежний чуть бледнеет, но остаётся на месте (панель фильтров не пропадает) */
+.list-updating .data-table-card {
+  opacity: 0.6;
 }
 
-.list-toolbar-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.list-search {
-  position: relative;
-  width: var(--search-width);
-  max-width: 100%;
-}
-
-.list-search .icon {
-  position: absolute;
-  top: 50%;
-  left: var(--space-3);
-  width: var(--icon-size-sm);
-  height: var(--icon-size-sm);
-  transform: translateY(-50%);
-  color: var(--text-muted);
-  pointer-events: none;
-}
-
-.list-search input,
-.list-filter select {
-  font: inherit;
-  font-size: 14px;
-  width: 100%;
-  color: var(--text);
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  padding: var(--space-2) var(--space-3);
-}
-
-.list-search input {
-  padding-left: var(--space-8);
-}
-
-.list-filter {
-  width: var(--filter-width);
-  max-width: 100%;
-}
-
-/* период: две даты одной группой */
-.list-period {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-/* подпись «С даты» перед полем */
-.list-date {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--text-muted);
-  font-size: 14px;
-}
-
-.list-date input {
-  font: inherit;
-  font-size: 14px;
-  color: var(--text);
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  padding: var(--space-2) var(--space-3);
-  min-width: 0;
-  color-scheme: dark;
+@media (prefers-reduced-motion: no-preference) {
+  .list-updating .data-table-card,
+  .list-updating + .data-table-card {
+    transition: opacity 120ms ease-out;
+  }
 }
 
 /* постраничный вывод */
@@ -296,27 +225,4 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-}
-
-/* узкая страница: поиск и фильтр во всю ширину, друг под другом */
-@container page (max-width: 640px) {
-  .list-toolbar-filters,
-  .list-search,
-  .list-filter {
-    width: 100%;
-  }
-
-  .list-period,
-  .list-date {
-    width: 100%;
-  }
-
-  .list-date {
-    justify-content: space-between;
-  }
-
-  .list-date input {
-    width: var(--filter-width);
-    max-width: 70%;
-  }
 }

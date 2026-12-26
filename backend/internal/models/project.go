@@ -17,13 +17,14 @@ type Project struct {
 	Stage        string
 	DepartmentID int
 	Department   string
+	Head         string // ответственный: начальник отдела проекта; пусто, если отдела или начальника нет
 	Status       string // domain.ProjectStatuses
 	Progress     int
 	StartOn      *time.Time
 	EndOn        *time.Time
 	Description  string
 	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	UpdatedAt    time.Time // последнее изменение проекта: по журналу (project_created, project_updated)
 	Assignments  int
 }
 
@@ -64,14 +65,16 @@ type ProjectView struct {
 	Stage        string `json:"stage"`
 	DepartmentID int    `json:"departmentId,omitempty"`
 	Department   string `json:"department,omitempty"`
-	Status       string `json:"status"`
-	Progress     int    `json:"progress"`
-	StartOn      string `json:"startOn,omitempty"` // ГГГГ-ММ-ДД
-	EndOn        string `json:"endOn,omitempty"`
+	// Head — ответственный: начальник отдела проекта («Имя · отдел» собирает фронт).
+	Head     string `json:"head,omitempty"`
+	Status   string `json:"status"`
+	Progress int    `json:"progress"`
+	StartOn  string `json:"startOn,omitempty"` // ГГГГ-ММ-ДД
+	EndOn    string `json:"endOn,omitempty"`
 	// Deadline — метка у даты окончания (просрочено, сегодня, скоро); нет у завершённого проекта и у далёких сроков.
 	Deadline    *domain.Deadline `json:"deadline,omitempty"`
 	Description string           `json:"description"`
-	UpdatedAt   string           `json:"updatedAt"` // RFC 3339, время Душанбе
+	UpdatedAt   string           `json:"updatedAt"` // «Последнее обновление»: дата последнего изменения проекта по журналу, RFC 3339, время Душанбе
 	Assignments int              `json:"assignments"`
 	// Allowed — что этот пользователь может сделать с проектом (project_edit); у начальника пусто.
 	Allowed []domain.Command `json:"allowed"`
@@ -85,21 +88,25 @@ type ProjectDetail struct {
 	History   []EventView          `json:"history"` // project_created, project_updated; details.changes = [{field,from,to}]
 }
 
-// DashboardProjects — блок «Проекты» на дашборде начальника.
+// DashboardProjects — блок «Проекты и компании» на дашборде начальника и число в верхней карточке «Проекты».
 type DashboardProjects struct {
 	Total int `json:"total"`
+	// Active — проекты не в статусе «завершён»; Partners — сколько разных компаний-партнёров у этих проектов.
+	Active   int `json:"active"`
+	Partners int `json:"partners"`
 	// Counts — сколько проектов в каждом статусе (все пять ключей есть всегда).
 	Counts map[string]int `json:"counts"`
-	// Nearest — до трёх незавершённых проектов с датой окончания, ближайшие первыми
-	// (просроченные идут раньше всех: они ближе всего).
-	Nearest []DashboardProject `json:"nearest"`
+	// Items — незавершённые проекты для таблицы: сначала с ближайшей датой окончания (просроченные раньше всех),
+	// без даты в конце; не больше восьми строк.
+	Items []DashboardProject `json:"items"`
 }
 
 type DashboardProject struct {
 	ID       int              `json:"id"`
 	Name     string           `json:"name"`
+	Partner  string           `json:"partner"`
 	Status   string           `json:"status"`
 	Progress int              `json:"progress"`
-	EndOn    string           `json:"endOn"`
+	EndOn    string           `json:"endOn,omitempty"`
 	Deadline *domain.Deadline `json:"deadline,omitempty"`
 }

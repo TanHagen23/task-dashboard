@@ -102,7 +102,7 @@ func (s *ProjectService) Detail(ctx context.Context, actor models.User, id int) 
 func projectView(p models.Project, today time.Time, actor models.User) models.ProjectView {
 	v := models.ProjectView{
 		ID: p.ID, Name: p.Name, Partner: p.Partner, Contract: p.Contract, Stage: p.Stage,
-		DepartmentID: p.DepartmentID, Department: p.Department,
+		DepartmentID: p.DepartmentID, Department: p.Department, Head: p.Head,
 		Status: p.Status, Progress: p.Progress, Description: p.Description,
 		UpdatedAt: stampTime(p.UpdatedAt), Assignments: p.Assignments,
 		Allowed: []domain.Command{}, // в JSON пустой список, а не null
