@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Link } from "react-router";
 import { t, tryT } from "../i18n";
 import { changedFields, changesWithValues, hasValues } from "../projects/changes";
@@ -128,6 +129,13 @@ export function JournalPage() {
   const view = useJournalParams();
   const { state, retry } = useJournal(view.query);
   const data = state.status === "ready" ? state.data : null;
+  const servedPage = data?.page;
+  const { page: urlPage, syncPage } = view;
+  useEffect(() => {
+    if (servedPage && servedPage !== urlPage) syncPage(servedPage);
+    // syncPage собирается заново на каждый рендер, а нужны только номера страниц
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [servedPage, urlPage]);
 
   const empty = view.filtered ? (
     <NoMatchState onReset={view.reset} />
@@ -183,7 +191,7 @@ export function JournalPage() {
             rows={state.data.items}
             rowKey={(e) => e.id}
             rowHref={rowPath}
-            empty={empty}
+            empty={state.data.total > 0 ? undefined : empty}
             columns={columns()}
           />
           <Pagination page={state.data.page} pageSize={state.data.pageSize} total={state.data.total} onPage={view.setPage} />

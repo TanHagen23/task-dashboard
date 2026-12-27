@@ -23,7 +23,8 @@ const activityWhere = `
 	  AND ($2 = 0 OR o.assignee_id = $2)
 	  AND ($3::timestamptz IS NULL OR l.created_at >= $3)
 	  AND ($4::timestamptz IS NULL OR l.created_at < $4)
-	  AND ($5 = '' OR translate(lower(concat_ws(' ', o.number, o.title, pr.name, u.full_name, l.details->>'reason')), 'ё', 'е') LIKE $5)`
+	  AND ($5 = '' OR translate(lower(concat_ws(' ', o.number, o.title, pr.name, u.full_name, l.details->>'reason', l.details->>'project',
+		CASE WHEN l.action = 'order_project_changed' THEN concat_ws(' ', l.details->>'from', l.details->>'to') END)), 'ё', 'е') LIKE $5)`
 
 func activityArgs(f models.ActivityFilter) []any {
 	pattern := ""

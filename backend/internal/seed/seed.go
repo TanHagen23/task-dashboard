@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -19,6 +20,7 @@ type Result struct {
 	// сид заполняет только пустое, заполненное не трогает.
 	ProjectsFilled     int
 	SkippedAssignments int // уже были в БД
+	ExistingUsers      int // демо-пользователи, что уже были в БД: их пароль и роль сид не меняет
 	// ForeignAssignments — в БД уже есть поручения, а демо-набора среди них нет. Такую базу сид не трогает:
 	// поручения и проекты не добавляются (отделы и пользователи — как обычно), иначе данные перемешались бы.
 	ForeignAssignments int
@@ -32,6 +34,9 @@ func Run(ctx context.Context, pool *pgxpool.Pool, clk clock.Clock, password stri
 	var res Result
 	if len(password) < 8 {
 		return res, errors.New("SEED_PASSWORD: нужно минимум 8 символов")
+	}
+	if strings.HasPrefix(password, "CHANGE_ME") {
+		return res, errors.New("SEED_PASSWORD: это пароль-заглушка из .env.example, задайте свой")
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
@@ -76,6 +81,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool, clk clock.Clock, password stri
 		}
 		userIDs[u.Login] = id
 	}
+	res.ExistingUsers = len(plan.Users) - res.Users
 
 	numbers := make([]string, len(plan.Assignments))
 	for i, o := range plan.Assignments {

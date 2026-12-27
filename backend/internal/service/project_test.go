@@ -159,6 +159,30 @@ func TestProjectBoundaryValues(t *testing.T) {
 	}
 }
 
+// Название уникально без учёта регистра и пробелов по краям (в базе это индекс по lower(btrim(name))).
+func TestProjectNameIsUniqueIgnoringCaseAndSpaces(t *testing.T) {
+	e := newProjectEnv()
+	base := validProject()
+	if _, err := e.projects.Create(ctx, assistant, base); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{strings.ToUpper(base.Name), strings.ToLower(base.Name), "  " + base.Name + "  "} {
+		in := validProject()
+		in.Name = name
+		_, err := e.projects.Create(ctx, assistant, in)
+		is(t, err, models.ErrProjectNameTaken)
+	}
+	other := validProject()
+	other.Name = "Другой проект"
+	second, err := e.projects.Create(ctx, assistant, other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rename := other
+	rename.Name = strings.ToUpper(base.Name)
+	is(t, e.projects.Update(ctx, assistant, second, rename), models.ErrProjectNameTaken)
+}
+
 func TestProjectNameIsUnique(t *testing.T) {
 	e := newProjectEnv()
 	first, _ := e.projects.Create(ctx, assistant, validProject())
@@ -425,15 +449,17 @@ func TestCreateAssignmentWithOptionalProject(t *testing.T) {
 	a, _ := e.twoProjects(t)
 	in := CreateInput{Title: "Новое", AssigneeID: headA.ID, GivenByID: chief.ID, DueOn: "2026-12-30"}
 
-	without, err := e.svc.Create(ctx, assistant, in)
+	madeWithout, err := e.svc.Create(ctx, assistant, in)
 	if err != nil {
 		t.Fatal(err)
 	}
+	without := madeWithout.ID
 	in.ProjectID = &a
-	with, err := e.svc.Create(ctx, assistant, in)
+	madeWith, err := e.svc.Create(ctx, assistant, in)
 	if err != nil {
 		t.Fatal(err)
 	}
+	with := madeWith.ID
 	if d, _ := e.svc.Detail(ctx, assistant, without); d.Project != "" || d.ProjectID != 0 {
 		t.Errorf("без проекта: %q", d.Project)
 	}

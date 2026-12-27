@@ -23,8 +23,9 @@ export function NewAssignmentForm({ onDone, onCancel }: { onDone: () => void; on
 function Fields({ options, onDone, onCancel }: { options: AssignmentOptions; onDone: () => void; onCancel: () => void }) {
   const [title, setTitle] = useState("");
   const [assigneeId, setAssigneeId] = useState("");
-  // Начальник Службы один: подставляем его, если выбор из одного
-  const [givenById, setGivenById] = useState(options.chiefs.length === 1 ? String(options.chiefs[0].id) : "");
+  // Начальник Службы один: подставляем его, если выбор из одного. Заполненное само поле без звёздочки (сервер его всё равно требует)
+  const givenByDefault = options.chiefs.length === 1;
+  const [givenById, setGivenById] = useState(givenByDefault ? String(options.chiefs[0].id) : "");
   const [dueOn, setDueOn] = useState("");
   const [projectId, setProjectId] = useState(""); // необязательно
 
@@ -60,7 +61,7 @@ function Fields({ options, onDone, onCancel }: { options: AssignmentOptions; onD
         </select>
       </Field>
       <p className="muted hint">{t("newAssignment.assigneeHint")}</p>
-      <Field name="givenBy" required label={t("newAssignment.givenBy")}>
+      <Field name="givenBy" required={!givenByDefault} label={t("newAssignment.givenBy")}>
         <select value={givenById} onChange={(e) => setGivenById(e.target.value)}>
           <option value="">{t("newAssignment.choose")}</option>
           {options.chiefs.map((p) => (

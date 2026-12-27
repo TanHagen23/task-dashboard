@@ -111,7 +111,7 @@ func notificationKind(role domain.Role, a models.Assignment, today time.Time) (m
 		switch {
 		case overdue:
 			return models.NotifyOverdue, true
-		case hasDeadline && d.Kind == domain.DeadlineSoon:
+		case hasDeadline: // сегодня или через 1–3 дня (просрочку отсёк первый case)
 			return models.NotifyDueSoon, true
 		}
 	case domain.RoleExecutor:

@@ -12,7 +12,10 @@
 }
 
 .row-title {
-  display: block;
+  /* на телефоне зона нажатия не ниже --tap-min (суть в одну строку иначе ниже), текст по центру */
+  display: flex;
+  align-items: center;
+  min-height: var(--tap-min);
   color: var(--text);
   font-weight: 600;
   text-decoration: none;

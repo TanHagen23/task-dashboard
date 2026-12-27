@@ -3,7 +3,10 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"io/fs"
+	"log"
 	"path"
 	"strings"
 	"time"
@@ -28,7 +31,7 @@ type assignmentRepo interface {
 	Chiefs(ctx context.Context) ([]models.Person, error)
 	Departments(ctx context.Context) ([]models.Department, error)
 	Apply(ctx context.Context, id int, decide func(models.Assignment) (models.Change, error)) error
-	Create(ctx context.Context, year int, in models.NewAssignment) (int, error)
+	Create(ctx context.Context, year int, in models.NewAssignment) (models.CreatedAssignment, error)
 	ProjectByID(ctx context.Context, id int) (models.Project, error)
 	Projects(ctx context.Context) ([]models.Project, error)
 }
@@ -250,46 +253,46 @@ type CreateInput struct {
 }
 
 // Create заводит поручение: номер, статус «Новое» и 0% проставляются здесь и в БД, а не приходят от клиента.
-func (s *AssignmentService) Create(ctx context.Context, actor models.User, in CreateInput) (int, error) {
+func (s *AssignmentService) Create(ctx context.Context, actor models.User, in CreateInput) (models.CreatedAssignment, error) {
 	if !domain.RoleMay(domain.CommandCreate, actor.Role) {
-		return 0, models.ErrForbidden
+		return models.CreatedAssignment{}, models.ErrForbidden
 	}
 	title, err := required(in.Title, maxTitleRunes, models.ErrTitleRequired, models.ErrTitleTooLong)
 	if err != nil {
-		return 0, err
+		return models.CreatedAssignment{}, err
 	}
 	now := s.clock.Now()
 	today := clock.Today(s.clock)
 	due, err := parseDay(in.DueOn)
 	if err != nil {
-		return 0, err
+		return models.CreatedAssignment{}, err
 	}
 	if due.Before(today) {
-		return 0, models.ErrDueInPast
+		return models.CreatedAssignment{}, models.ErrDueInPast
 	}
 	executors, err := s.repo.Executors(ctx)
 	if err != nil {
-		return 0, err
+		return models.CreatedAssignment{}, err
 	}
 	if !hasPerson(executors, in.AssigneeID) {
-		return 0, models.ErrAssigneeInvalid
+		return models.CreatedAssignment{}, models.ErrAssigneeInvalid
 	}
 	chiefs, err := s.repo.Chiefs(ctx)
 	if err != nil {
-		return 0, err
+		return models.CreatedAssignment{}, err
 	}
 	if !hasPerson(chiefs, in.GivenByID) {
-		return 0, models.ErrGivenByInvalid
+		return models.CreatedAssignment{}, models.ErrGivenByInvalid
 	}
 
 	created := models.NewEvent{Action: domain.ActionAssignmentCreated, ActorID: actor.ID, At: now}
 	if in.ProjectID != nil {
 		project, err := s.repo.ProjectByID(ctx, *in.ProjectID)
 		if errors.Is(err, models.ErrNotFound) {
-			return 0, models.ErrProjectInvalid
+			return models.CreatedAssignment{}, models.ErrProjectInvalid
 		}
 		if err != nil {
-			return 0, err
+			return models.CreatedAssignment{}, err
 		}
 		created.Details = map[string]any{"project": project.Name} // в истории: «создано в проекте…»
 	}
@@ -576,8 +579,13 @@ func (s *AssignmentService) OpenFile(ctx context.Context, actor models.User, id,
 		return File{}, models.ErrNotFound
 	}
 	body, err := s.files.Open(sub.FileKey)
-	if err != nil {
+	if errors.Is(err, fs.ErrNotExist) {
+		// запись о файле есть, самого файла на диске нет (например, после восстановления без папки uploads)
+		log.Printf("файл доказательства %d поручения %d: нет на диске", submissionID, id)
 		return File{}, models.ErrNotFound
+	}
+	if err != nil {
+		return File{}, fmt.Errorf("открытие файла доказательства %d поручения %d: %w", submissionID, id, err)
 	}
 	return File{Name: sub.FileName, Size: sub.FileSize, Body: body}, nil
 }

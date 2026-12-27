@@ -127,7 +127,7 @@ func (r *AssignmentRepository) UpdateProject(ctx context.Context, id int, decide
 // projectWriteError: повтор названия — отказ по правилам, остальное — сбой.
 func projectWriteError(err error) error {
 	var pg *pgconn.PgError
-	if errors.As(err, &pg) && pg.Code == "23505" && pg.ConstraintName == "projects_name_key" {
+	if errors.As(err, &pg) && pg.Code == "23505" && (pg.ConstraintName == "projects_name_key" || pg.ConstraintName == "projects_name_ci_key") {
 		return models.ErrProjectNameTaken
 	}
 	return fmt.Errorf("проект: %w", err)

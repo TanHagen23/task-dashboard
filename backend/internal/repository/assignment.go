@@ -210,37 +210,38 @@ func (r *AssignmentRepository) Apply(ctx context.Context, id int, decide func(mo
 // Create заводит поручение и присваивает номер ПР-<год>-<порядковый>. Номера выдаются под
 // блокировкой транзакции, поэтому два помощника не получат один номер. Архивные считаются тоже:
 // поручения не удаляются, и номер не выдаётся повторно.
-func (r *AssignmentRepository) Create(ctx context.Context, year int, in models.NewAssignment) (int, error) {
+func (r *AssignmentRepository) Create(ctx context.Context, year int, in models.NewAssignment) (models.CreatedAssignment, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
-		return 0, err
+		return models.CreatedAssignment{}, err
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck
 
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('orders.number'))`); err != nil {
-		return 0, err
+		return models.CreatedAssignment{}, err
 	}
 	prefix := fmt.Sprintf("ПР-%d-", year)
 	var next int
 	if err := tx.QueryRow(ctx, `SELECT COALESCE(MAX(substring(number from '(\d+)$')::int), 0) + 1
 		FROM orders WHERE number LIKE $1`, prefix+"%").Scan(&next); err != nil {
-		return 0, err
+		return models.CreatedAssignment{}, err
 	}
+	number := fmt.Sprintf("%s%03d", prefix, next)
 	var id int
 	if err := tx.QueryRow(ctx, `INSERT INTO orders (number, title, given_by, created_by, assignee_id, given_on, due_on, created_at, updated_at)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$8) RETURNING id`,
-		fmt.Sprintf("%s%03d", prefix, next), in.Title, in.GivenByID, in.CreatedBy, in.AssigneeID, in.GivenOn, in.DueOn, in.At).Scan(&id); err != nil {
-		return 0, fmt.Errorf("новое поручение: %w", err)
+		number, in.Title, in.GivenByID, in.CreatedBy, in.AssigneeID, in.GivenOn, in.DueOn, in.At).Scan(&id); err != nil {
+		return models.CreatedAssignment{}, fmt.Errorf("новое поручение: %w", err)
 	}
 	if in.ProjectID != nil {
 		if err := setProjectLink(ctx, tx, id, in.ProjectID); err != nil {
-			return 0, err
+			return models.CreatedAssignment{}, err
 		}
 	}
 	if err := insertEvents(ctx, tx, id, in.Events); err != nil {
-		return 0, err
+		return models.CreatedAssignment{}, err
 	}
-	return id, tx.Commit(ctx)
+	return models.CreatedAssignment{ID: id, Number: number}, tx.Commit(ctx)
 }
 
 // setProjectLink привязывает поручение к проекту (или меняет проект). projectID nil — снимает привязку:

@@ -68,6 +68,9 @@ func run(cmd string) error {
 				"Поручения и проекты не добавлены, чтобы не смешивать данные. Для демо заведите новую базу.",
 				res.ForeignAssignments)
 		}
+		if res.ExistingUsers > 0 {
+			log.Printf("пароли существующих пользователей не изменены (таких: %d); чтобы войти по новому паролю, заведите новую базу", res.ExistingUsers)
+		}
 		log.Printf("сид: отделов +%d, пользователей +%d, проектов +%d (дополнено старых: %d), поручений +%d (уже были: %d), событий +%d",
 			res.Departments, res.Users, res.Projects, res.ProjectsFilled, res.Assignments, res.SkippedAssignments, res.Events)
 		return nil

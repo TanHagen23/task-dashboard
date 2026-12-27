@@ -313,7 +313,8 @@ func TestJournalShowsProjectEvents(t *testing.T) {
 			t.Errorf("%s: %d %s", path, rec.Code, rec.Body)
 		}
 	}
-	if got := decode[models.ActivityPage](t, jsonReq("GET", "/api/activity?q=новый+проект", "").send(app, s["chief"]).Body); len(got.Items) != 1 {
+	if got := decode[models.ActivityPage](t, jsonReq("GET", "/api/activity?q=новый+проект", "").send(app, s["chief"]).Body); len(got.Items) != 2 {
+		// создание проекта и смена проекта у поручения (в ней название лежит в details.to)
 		t.Errorf("поиск по названию проекта: %d записей", len(got.Items))
 	}
 }

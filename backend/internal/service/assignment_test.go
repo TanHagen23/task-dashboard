@@ -94,9 +94,13 @@ func TestCreate(t *testing.T) {
 	e := newEnv()
 	in := CreateInput{Title: "  Проверить реле  ", AssigneeID: 3, GivenByID: 1, DueOn: "2026-12-30"}
 
-	id, err := e.svc.Create(ctx, assistant, in)
+	created, err := e.svc.Create(ctx, assistant, in)
 	if err != nil {
 		t.Fatal(err)
+	}
+	id := created.ID
+	if created.Number != "ПР-2026-001" {
+		t.Errorf("номер в результате Create: %q", created.Number)
 	}
 	a, _ := e.repo.ByID(ctx, id)
 	if a.Number != "ПР-2026-001" || a.Status != domain.StatusNew || a.Progress != 0 || a.Title != "Проверить реле" {
@@ -110,7 +114,8 @@ func TestCreate(t *testing.T) {
 		t.Errorf("журнал: %+v", events)
 	}
 
-	id2, _ := e.svc.Create(ctx, assistant, in)
+	created2, _ := e.svc.Create(ctx, assistant, in)
+	id2 := created2.ID
 	if a2, _ := e.repo.ByID(ctx, id2); a2.Number != "ПР-2026-002" {
 		t.Errorf("второй номер: %s", a2.Number)
 	}
@@ -446,10 +451,11 @@ func TestPostpone(t *testing.T) {
 // Полный сценарий демо плюс возврат: каждый шаг в журнале, статусы по правилам.
 func TestFullScenario(t *testing.T) {
 	e := newEnv()
-	id, err := e.svc.Create(ctx, assistant, CreateInput{Title: "Обновить схему сети", AssigneeID: 3, GivenByID: 1, DueOn: "2026-12-24"})
+	made, err := e.svc.Create(ctx, assistant, CreateInput{Title: "Обновить схему сети", AssigneeID: 3, GivenByID: 1, DueOn: "2026-12-24"})
 	if err != nil {
 		t.Fatal(err)
 	}
+	id := made.ID
 	steps := []struct {
 		name string
 		run  func() error
@@ -552,6 +558,25 @@ func TestOpenFileAccess(t *testing.T) {
 	}
 	if _, err := e.svc.OpenFile(ctx, chief, 1, 2); !errors.Is(err, models.ErrNotFound) {
 		t.Errorf("сдача другого поручения: %v", err)
+	}
+}
+
+// «Файла нет на диске» — 404, любой другой сбой чтения — не «не найдено», а ошибка сервера (её пишут в лог).
+func TestOpenFileMissingVersusBroken(t *testing.T) {
+	e := newEnv()
+	e.put(1, domain.StatusInProgress, 50, day(20))
+	_ = e.svc.Submit(ctx, headA, 1, SubmitInput{Note: "с файлом", File: &Upload{Name: "a.pdf", Body: strings.NewReader("%PDF-data")}})
+
+	broken := errors.New("доступ запрещён")
+	e.files.OpenErr = broken
+	_, err := e.svc.OpenFile(ctx, chief, 1, 1)
+	if err == nil || errors.Is(err, models.ErrNotFound) || !errors.Is(err, broken) {
+		t.Errorf("сбой чтения: %v", err)
+	}
+	e.files.OpenErr = nil
+	clear(e.files.Data)
+	if _, err := e.svc.OpenFile(ctx, chief, 1, 1); !errors.Is(err, models.ErrNotFound) {
+		t.Errorf("файла нет на диске: %v", err)
 	}
 }
 

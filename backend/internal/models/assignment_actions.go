@@ -128,6 +128,12 @@ type Change struct {
 	At         time.Time // updated_at
 }
 
+// CreatedAssignment — что вернуло создание: номер нужен окну для сообщения «Поручение … создано».
+type CreatedAssignment struct {
+	ID     int
+	Number string
+}
+
 type NewAssignment struct {
 	Title      string
 	GivenByID  int

@@ -32,6 +32,10 @@ const JournalPageSize = 25
 
 const maxQueryRunes = 100
 
+// maxJournalPage — самая большая страница, которую принимает сервер. Больше — отказ 422 `bad_filter`: так огромное
+// число в адресе не доходит до смещения в запросе (там оно переполнилось бы и дало бы ошибку базы).
+const maxJournalPage = 100_000
+
 // JournalQuery — фильтр из адреса запроса, как его прислал клиент.
 type JournalQuery struct {
 	Action     string
@@ -54,13 +58,18 @@ func (s *JournalService) Page(ctx context.Context, actor models.User, q JournalQ
 	if err != nil {
 		return models.ActivityPage{}, err
 	}
-	page := max(q.Page, 1)
-	f.Limit, f.Offset = JournalPageSize, (page-1)*JournalPageSize
+	if q.Page > maxJournalPage {
+		return models.ActivityPage{}, models.ErrBadFilter
+	}
 
 	total, err := s.repo.CountActivity(ctx, f)
 	if err != nil {
 		return models.ActivityPage{}, err
 	}
+	// страница за последней (в адресе осталась от прежнего фильтра) сжимается до последней; пусто — первая
+	lastPage := max((total+JournalPageSize-1)/JournalPageSize, 1)
+	page := min(max(q.Page, 1), lastPage)
+	f.Limit, f.Offset = JournalPageSize, (page-1)*JournalPageSize
 	rows, err := s.repo.Activity(ctx, f)
 	if err != nil {
 		return models.ActivityPage{}, err

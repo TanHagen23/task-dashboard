@@ -290,7 +290,19 @@ async function runRole(browser, who, mobile = false) {
     });
   }
 
-  // окно «Новое поручение» (только открыть и закрыть): «*» у суть, ответственного, «кто дал» и срока; «Проект» по желанию без неё
+  // страница журнала за последней (адрес остался от прежнего фильтра): сервер отдаёт последнюю, «пусто» не показывается
+  if (who.role !== "executor") {
+    await step("журнал: страница за последней сжимается до последней", async () => {
+      await page.goto(`${BASE}/journal?page=99`);
+      await page.locator("main tbody tr").first().waitFor({ timeout: 15000 });
+      if (await page.locator("main .empty-state, main .data-table-empty").count()) problems.push("страница журнала за последней показана как «пусто»");
+      const shown = Number(new URL(page.url()).searchParams.get("page") ?? "1");
+      if (shown >= 99) problems.push(`адрес остался ?page=${shown}`);
+    });
+  }
+
+  // окно «Новое поручение» (только открыть и закрыть): «*» у сути, ответственного и срока, которые человек вводит сам;
+  // «Кто дал» подставлено (начальник Службы один) и «Проект» по желанию — без неё
   if (who.role === "assistant") {
     await step("окно «Новое поручение»: звёздочки у обязательных полей", async () => {
       await openSection("/assignments");
@@ -300,7 +312,10 @@ async function runRole(browser, who, mobile = false) {
       const starred = await dialog.locator(".field-wrap").evaluateAll((ws) =>
         ws.filter((w) => w.querySelector(".required-mark")).map((w) => w.querySelector("[data-field]").getAttribute("data-field")),
       );
-      if (starred.join() !== "title,assignee,givenBy,due") problems.push(`звёздочки у полей: ${starred.join() || "нет"}`);
+      if (starred.join() !== "title,assignee,due") problems.push(`звёздочки у полей: ${starred.join() || "нет"}, ожидались title,assignee,due`);
+      const givenBy = dialog.locator('select[data-field="givenBy"]');
+      if ((await givenBy.inputValue()) === "") problems.push("«Кто дал» не подставлено (в демо один начальник Службы)");
+      if (await dialog.locator(".field-wrap:has([data-field=givenBy]) .required-mark").count()) problems.push("у подставленного «Кто дал» осталась звёздочка");
       const notAria = await dialog.locator(".field-wrap:has(.required-mark) [data-field]:not([aria-required=true])").count();
       if (notAria) problems.push("у обязательного поля нет aria-required");
       if (await dialog.locator("[required]").count()) problems.push("у поля поставлен атрибут required");

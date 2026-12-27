@@ -134,7 +134,8 @@ function Fields({
         </select>
       </Field>
       <div className="form-row">
-        <Field name="status" required label={t("project.status")}>
+        {/* у нового проекта статус и исполнение подставлены (По плану, 0): звёздочки нет; при правке значение берётся из записи и вводится человеком */}
+        <Field name="status" required={Boolean(project)} label={t("project.status")}>
           <select value={status} onChange={(e) => setStatus(e.target.value as ProjectStatus)}>
             {PROJECT_STATUSES.map((s) => (
               <option key={s} value={s}>
@@ -143,7 +144,7 @@ function Fields({
             ))}
           </select>
         </Field>
-        <Field name="progress" required label={`${t("project.progress")}, %`}>
+        <Field name="progress" required={Boolean(project)} label={`${t("project.progress")}, %`}>
           <input
             type="number"
             inputMode="numeric"

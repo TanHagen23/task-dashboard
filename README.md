@@ -20,13 +20,14 @@
 
 ```powershell
 # 1. База и роль, один раз, под суперпользователем PostgreSQL.
-#    В db\create_database.sql замените CHANGE_ME на свой пароль (в репозиторий пароль не коммитить).
-& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h localhost -U postgres -f db\create_database.sql
+#    Пароль роли передаётся переменной psql db_password: в файл его вписывать не нужно (так он не попадёт в git).
+#    Если psql спросит пароль суперпользователя, это пароль postgres, а не тот, что вы задаёте здесь.
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h localhost -U postgres -v db_password=ВАШ_ПАРОЛЬ -f db\create_database.sql
 
 # 2. Настройки: скопируйте образец и заполните CHANGE_ME
 Copy-Item backend\.env.example backend\.env
 #    DATABASE_URL    пароль из шага 1
-#    SEED_PASSWORD   пароль всех демо-пользователей, минимум 8 символов
+#    SEED_PASSWORD   пароль всех демо-пользователей, минимум 8 символов (заглушку CHANGE_ME… seed не принимает)
 #    JWT_SECRET      минимум 32 случайных символа: node -p "require('crypto').randomBytes(32).toString('hex')"
 
 # 3. Зависимости корня и фронтенда
@@ -42,11 +43,16 @@ npm run dev
 
 Интерфейс: http://127.0.0.1:5173, сервер: http://127.0.0.1:8080, проверка: `GET /api/healthz`.
 
+**Показ идёт через `npm run dev`.** Фронтенд отдаёт Vite (порт 5173) и проксирует `/api` на Go-сервер (8080). Go-сервер собранный
+фронтенд (`frontend/dist`) не раздаёт: `npm run build` проверяет типы и сборку, но приложение на собранных файлах не открывается.
+Раздача `dist` из Go и заголовки безопасности (CSP и др.) отложены на следующий этап.
+
 - **Миграции** применяются сами: `serve` (его запускает `npm run dev`) перед стартом накатывает недостающие, только
   добавляя, и пишет в лог «применена …» либо «миграции актуальны». Упавшая миграция останавливает запуск и названа в ошибке.
   Шаг `npm run migrate` нужен только затем, чтобы `seed` на пустой базе нашёл таблицы; можно и так: запустить `npm run dev`
   и в другом окне выполнить `npm run seed`.
-- **Сид** автоматически не запускается: он нужен один раз на новой базе. Повторный запуск ничего не дублирует.
+- **Сид** автоматически не запускается: он нужен один раз на новой базе. Повторный запуск ничего не дублирует,
+  но и не меняет пароль и роль пользователей, которые уже есть: об этом сид пишет в лог («пароли существующих пользователей не изменены»).
   Даты считаются от дня запуска, поэтому сид делают незадолго до показа. Если в базе уже есть чужие поручения,
   поручения и проекты не добавляются, сид пишет предупреждение. Чистые данные получают только в новой базе или схеме.
 - **Быстрый вход** без пароля на странице входа появляется при `APP_ENV=dev` в `backend/.env` (только при локальном `HTTP_ADDR`).
@@ -108,12 +114,12 @@ npm run dev
 backend/
   cmd/app            команды migrate | seed | serve
   internal/          router → middleware → handler → service → repository; models, domain (чистые правила с тестами),
-                     config, database, migrate, seed, clock, filestore
-  migrations/        0001…0004, только вперёд
+                     config, database, migrate, seed, clock, filestore, respond, testsupport
+  migrations/        0001…0005, только вперёд
   uploads/           файлы-доказательства (UPLOAD_DIR), не в git
 frontend/src/        auth, assignments, dashboard, projects, journal, departments, notifications, shared, i18n
 scripts/             dev-backend, backup, restore, smoke (Node, без зависимостей кроме playwright)
-db/                  create_database.sql: роль и база (пароль CHANGE_ME)
+db/                  create_database.sql: роль и база (пароль передаётся переменной psql)
 docs/                demo-scenario.md
 backups/             копии базы (создаются скриптом, не в git)
 ```
@@ -128,6 +134,9 @@ backups/             копии базы (создаются скриптом, �
 - **Архив.** «В архив» и «Вернуть из архива» только у помощника, без окна и причины (обратимо), с тостом. Архивные не попадают
   в списки, дашборд и проекты, их список отдельный; в журнале записи о них остаются.
 - **Данные.** Миграции только вперёд, запрещены DROP, TRUNCATE и DELETE (единственное исключение — замена CHECK одной командой).
+  Название проекта уникально без учёта регистра и пробелов по краям (миграция 0005). Если в старой базе есть такие повторы, миграция
+  остановится с сообщением, какие проекты совпали; переименуйте лишний вручную и запустите снова, ничего не удаляется.
+  Колонки `orders.description` и `order_submissions.content_type` зарезервированы, приложение их не использует; не удалять.
 - Подробные правила проекта для разработки лежат в [CLAUDE.md](CLAUDE.md).
 
 ## Проверка перед показом: smoke-тест
@@ -148,9 +157,11 @@ npm run smoke        # в другом; код выхода 0 — всё хор�
 
 ## Бэкап и восстановление
 
-**Бэкап** (`npm run backup`) делает `pg_dump` схемы из `DATABASE_URL` (`search_path` или `public`) в `backups/` и копирует файлы-доказательства
+**Бэкап** (`npm run backup`; для согласованной копии останавливайте сервер: база и папка с файлами копируются не одновременно) делает `pg_dump` схемы из `DATABASE_URL` (`search_path` или `public`) в `backups/` и копирует файлы-доказательства
 из `UPLOAD_DIR`. База только читается. Папка `backups/` в `.gitignore`: в копии есть хэши паролей пользователей, наружу её не отдавать.
 `pg_dump` ищется в PATH, в `PG_BIN` и в `C:\Program Files\PostgreSQL\*\bin`.
+Если копия не дописалась, файл переименовывается в `*.incomplete`, а `restore` принимает только файл со строкой конца дампа
+(«PostgreSQL database dump complete»).
 
 ```powershell
 npm run backup
@@ -187,5 +198,5 @@ npm run backup
 ## Секреты
 
 `backend/.env` и любые `.env*` кроме `.env.example`, `backend/uploads/`, `backups/`, `node_modules/`, `frontend/dist/`,
-`backend/bin/`, `*.tsbuildinfo` закрыты `.gitignore`. Паролей в репозитории нет: в `db/create_database.sql` и
-`backend/.env.example` стоит заглушка `CHANGE_ME`.
+`backend/bin/`, `*.tsbuildinfo` закрыты `.gitignore`. Паролей в репозитории нет: пароль роли БД передаётся
+переменной psql, в `backend/.env.example` стоит заглушка `CHANGE_ME`.

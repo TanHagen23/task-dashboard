@@ -101,8 +101,9 @@ func TestNotificationsByRole(t *testing.T) {
 		id   int
 	}
 	want := map[string][]row{
-		"chief":     {{models.NotifyInReview, 3}, {models.NotifyOverdue, 4}},
-		"assistant": {{models.NotifyOverdue, 4}, {models.NotifyDueSoon, 5}, {models.NotifyDueSoon, 3}},
+		"chief": {{models.NotifyInReview, 3}, {models.NotifyOverdue, 4}},
+		// срок сегодня (8) помощник видит так же, как исполнитель: это самое срочное
+		"assistant": {{models.NotifyOverdue, 4}, {models.NotifyDueSoon, 8}, {models.NotifyDueSoon, 5}, {models.NotifyDueSoon, 3}},
 		"head_a":    {{models.NotifyReturned, 6}, {models.NotifyNew, 5}},
 		"head_b":    {{models.NotifyOverdue, 4}, {models.NotifyDueSoon, 8}},
 	}
@@ -200,7 +201,10 @@ func TestJournal(t *testing.T) {
 	late16 := time.Date(2026, 12, 16, 18, 30, 0, 0, time.UTC)  // 23:30 по Душанбе, 16.12
 	early17 := time.Date(2026, 12, 16, 19, 30, 0, 0, time.UTC) // 00:30 по Душанбе, 17.12
 	store.Log = append(store.Log,
-		testsupport.Logged{EntityID: 3, NewEvent: models.NewEvent{Action: domain.ActionAssignmentCreated, ActorID: 2, At: late16}},
+		testsupport.Logged{EntityID: 3, NewEvent: models.NewEvent{Action: domain.ActionAssignmentCreated, ActorID: 2, At: late16,
+			Details: map[string]any{"project": "Проект Эхо"}}},
+		testsupport.Logged{EntityID: 3, NewEvent: models.NewEvent{Action: domain.ActionAssignmentProjectChanged, ActorID: 2, At: late16.Add(-time.Hour),
+			Details: map[string]any{"from": "Проект Эхо", "to": "Ёлка"}}},
 		testsupport.Logged{EntityID: 3, NewEvent: models.NewEvent{Action: domain.ActionAssignmentReturned, ActorID: 1, At: early17,
 			Details: map[string]any{"reason": "Добавьте ЁМКОСТЬ каналов"}}},
 		testsupport.Logged{EntityID: 3, NewEvent: models.NewEvent{Action: domain.ActionAssignmentDeadlineChanged, ActorID: 2, At: now,
@@ -224,7 +228,7 @@ func TestJournal(t *testing.T) {
 	}
 
 	first, _ := page("assistant", "")
-	if first.Total != 33 || len(first.Items) != service.JournalPageSize || first.Page != 1 ||
+	if first.Total != 34 || len(first.Items) != service.JournalPageSize || first.Page != 1 ||
 		first.Items[0].Action != domain.ActionAssignmentDeadlineChanged || first.Items[0].Number != "ПР-2026-003" ||
 		first.Items[0].Details["reason"] != "Ждём данные" || len(first.Executors) != 2 || len(first.Actions) != len(domain.JournalActions) {
 		t.Fatalf("первая страница: total %d, %d строк, %+v", first.Total, len(first.Items), first.Items[0])
@@ -234,11 +238,15 @@ func TestJournal(t *testing.T) {
 			t.Fatalf("не новые сверху: %s после %s", first.Items[i].At, first.Items[i-1].At)
 		}
 	}
-	if second, _ := page("chief", "?page=2"); second.Total != 33 || len(second.Items) != 8 || second.Page != 2 {
+	if second, _ := page("chief", "?page=2"); second.Total != 34 || len(second.Items) != 9 || second.Page != 2 {
 		t.Errorf("вторая страница: total %d, %d строк", second.Total, len(second.Items))
 	}
-	if beyond, _ := page("chief", "?page=9"); beyond.Total != 33 || len(beyond.Items) != 0 {
-		t.Errorf("за последней страницей: %+v", beyond)
+	// страница за последней сжимается до последней, а не отдаёт пустоту при total > 0
+	if beyond, _ := page("chief", "?page=9"); beyond.Total != 34 || beyond.Page != 2 || len(beyond.Items) != 9 {
+		t.Errorf("за последней страницей: total %d, страница %d, %d строк", beyond.Total, beyond.Page, len(beyond.Items))
+	}
+	if empty, _ := page("chief", "?page=5&q=нет-такого-текста"); empty.Total != 0 || empty.Page != 1 || len(empty.Items) != 0 {
+		t.Errorf("пустой результат: %+v", empty)
 	}
 
 	cases := []struct {
@@ -246,15 +254,19 @@ func TestJournal(t *testing.T) {
 		want  []string
 	}{
 		{"?action=order_returned", []string{domain.ActionAssignmentReturned}},
-		{"?executor=3", []string{domain.ActionAssignmentDeadlineChanged, domain.ActionAssignmentReturned, domain.ActionAssignmentCreated}},
+		{"?executor=3", []string{domain.ActionAssignmentDeadlineChanged, domain.ActionAssignmentReturned, domain.ActionAssignmentCreated, domain.ActionAssignmentProjectChanged}},
 		// период — календарные дни Душанбе: 00:30 17.12 уже 17-е, 23:30 16.12 ещё 16-е
 		{"?executor=3&from=2026-12-17", []string{domain.ActionAssignmentDeadlineChanged, domain.ActionAssignmentReturned}},
-		{"?executor=3&to=2026-12-16", []string{domain.ActionAssignmentCreated}},
+		{"?executor=3&to=2026-12-16", []string{domain.ActionAssignmentCreated, domain.ActionAssignmentProjectChanged}},
 		{"?from=2026-12-17&to=2026-12-17", []string{domain.ActionAssignmentDeadlineChanged, domain.ActionAssignmentReturned}},
 		// поиск без учёта регистра и «ё»: по причине, сути, номеру
 		{"?q=емкость", []string{domain.ActionAssignmentReturned}},
 		{"?q=ОТЧЕТ&action=order_created", []string{domain.ActionAssignmentCreated}},
 		{"?q=пр-2026-003&executor=4", nil},
+		// проект в записях создания (details.project) и смены проекта (details.from и to), «ё» как «е»
+		{"?q=эхо", []string{domain.ActionAssignmentCreated, domain.ActionAssignmentProjectChanged}},
+		{"?q=елка", []string{domain.ActionAssignmentProjectChanged}},
+		{"?q=эхо&action=order_created", []string{domain.ActionAssignmentCreated}},
 	}
 	for _, c := range cases {
 		got, code := page("chief", c.query)
@@ -263,7 +275,7 @@ func TestJournal(t *testing.T) {
 		}
 	}
 
-	for _, bad := range []string{"?action=drop_table", "?executor=1", "?executor=abc", "?page=0", "?from=17.12.2026"} {
+	for _, bad := range []string{"?action=drop_table", "?executor=1", "?executor=abc", "?page=0", "?from=17.12.2026", "?page=100001", "?page=9223372036854775807"} {
 		rec := jsonReq(http.MethodGet, "/api/activity"+bad, "").send(app, s["chief"])
 		if rec.Code != http.StatusUnprocessableEntity {
 			t.Errorf("%s: код %d (%s), ожидался 422", bad, rec.Code, rec.Body)

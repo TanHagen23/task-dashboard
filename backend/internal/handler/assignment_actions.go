@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"mime"
 	"net/http"
 	"strconv"
@@ -79,20 +80,16 @@ func (h *AssignmentHandler) Create(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &body) {
 		return
 	}
-	id, err := h.svc.Create(r.Context(), user, service.CreateInput{
+	created, err := h.svc.Create(r.Context(), user, service.CreateInput{
 		Title: body.Title, AssigneeID: body.AssigneeID, GivenByID: body.GivenByID, DueOn: body.DueOn, ProjectID: body.ProjectID,
 	})
 	if err != nil {
 		fail(w, r, err)
 		return
 	}
-	// номер нужен окну, чтобы написать в сообщении об успехе «Поручение ПР-2026-016 создано»
-	created, err := h.svc.Detail(r.Context(), user, id)
-	if err != nil {
-		fail(w, r, err)
-		return
-	}
-	respond.JSON(w, http.StatusCreated, map[string]any{"id": id, "number": created.Number})
+	// запись уже сделана: ответ строится из результата Create, повторное чтение не нужно и сбоить не может.
+	// Номер нужен окну для сообщения «Поручение ПР-2026-016 создано».
+	respond.JSON(w, http.StatusCreated, map[string]any{"id": created.ID, "number": created.Number})
 }
 
 // act оборачивает действия без тела запроса: принять, подтвердить, в архив и из архива.
@@ -272,5 +269,8 @@ func (h *AssignmentHandler) File(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("Content-Length", strconv.FormatInt(f.Size, 10))
-	_, _ = io.Copy(w, f.Body)
+	if _, err := io.Copy(w, f.Body); err != nil {
+		// заголовки уже ушли, статус не поменять: остаётся записать причину в лог
+		log.Printf("GET %s: файл отдан не полностью: %v", r.URL.Path, err)
+	}
 }

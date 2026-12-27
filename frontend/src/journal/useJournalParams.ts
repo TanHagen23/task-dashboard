@@ -54,6 +54,8 @@ export function useJournalParams() {
     setFrom: (v: string) => set({ from: v }),
     setTo: (v: string) => set({ to: v }),
     setPage: (n: number) => set({ page: n > 1 ? String(n) : "" }),
+    // сервер сжал страницу за последней до последней: адрес приводим к ней, не добавляя запись в историю
+    syncPage: (n: number) => set({ page: n > 1 ? String(n) : "" }, true),
     reset: () => {
       setTyped("");
       update((next) => {

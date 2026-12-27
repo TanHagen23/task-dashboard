@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"slices"
 	"strings"
 	"sync"
@@ -244,7 +245,7 @@ func (m *MemRepo) Apply(_ context.Context, id int, decide func(models.Assignment
 	return nil
 }
 
-func (m *MemRepo) Create(_ context.Context, year int, in models.NewAssignment) (int, error) {
+func (m *MemRepo) Create(_ context.Context, year int, in models.NewAssignment) (models.CreatedAssignment, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	prefix := fmt.Sprintf("ПР-%d-", year)
@@ -262,18 +263,18 @@ func (m *MemRepo) Create(_ context.Context, year int, in models.NewAssignment) (
 		GivenOn: in.GivenOn, DueOn: in.DueOn, Status: domain.StatusNew,
 	}
 	if in.DueOn.Before(in.GivenOn) {
-		return 0, errors.New("CHECK: срок раньше даты поручения")
+		return models.CreatedAssignment{}, errors.New("CHECK: срок раньше даты поручения")
 	}
 	if in.ProjectID != nil {
 		if a.Project, a.ProjectID = m.projectLink(in.ProjectID); a.ProjectID == 0 {
-			return 0, errors.New("FK: нет такого проекта")
+			return models.CreatedAssignment{}, errors.New("FK: нет такого проекта")
 		}
 	}
 	m.Items[a.ID] = a
 	for _, e := range in.Events {
 		m.Log = append(m.Log, Logged{EntityID: a.ID, NewEvent: e})
 	}
-	return a.ID, nil
+	return models.CreatedAssignment{ID: a.ID, Number: a.Number}, nil
 }
 
 // checkConstraints — те же CHECK, что в таблице orders.
@@ -306,6 +307,8 @@ type MemFiles struct {
 	mu    sync.Mutex
 	Data  map[string][]byte
 	count int
+	// OpenErr — сбой чтения, не «файла нет» (нет доступа, диск): Open возвращает его для любого ключа
+	OpenErr error
 }
 
 func NewMemFiles() *MemFiles { return &MemFiles{Data: map[string][]byte{}} }
@@ -329,9 +332,12 @@ func (f *MemFiles) Save(r io.Reader, max int64) (string, int64, error) {
 func (f *MemFiles) Open(key string) (io.ReadCloser, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.OpenErr != nil {
+		return nil, f.OpenErr
+	}
 	data, ok := f.Data[key]
 	if !ok {
-		return nil, errors.New("нет файла")
+		return nil, fs.ErrNotExist
 	}
 	return io.NopCloser(strings.NewReader(string(data))), nil
 }
@@ -456,7 +462,7 @@ func (m *MemRepo) checkProject(id int, d models.ProjectData) error {
 		return errors.New("CHECK: пустое обязательное поле проекта")
 	}
 	for _, p := range m.ProjectsList {
-		if p.ID != id && p.Name == d.Name {
+		if p.ID != id && strings.EqualFold(strings.TrimSpace(p.Name), strings.TrimSpace(d.Name)) {
 			return models.ErrProjectNameTaken
 		}
 	}
@@ -545,7 +551,16 @@ func (m *MemRepo) activity(f models.ActivityFilter) []models.ActivityRow {
 		}
 		actor := fmt.Sprintf("user-%d", e.ActorID)
 		reason, _ := e.Details["reason"].(string)
-		text := strings.ReplaceAll(strings.ToLower(strings.Join([]string{a.Number, a.Title, pr.Name, actor, reason}, " ")), "ё", "е")
+		parts := []string{a.Number, a.Title, pr.Name, actor, reason}
+		if p, ok := e.Details["project"].(string); ok { // «создано в проекте…»
+			parts = append(parts, p)
+		}
+		if e.Action == domain.ActionAssignmentProjectChanged { // «было → стало»: названия проектов
+			from, _ := e.Details["from"].(string)
+			to, _ := e.Details["to"].(string)
+			parts = append(parts, from, to)
+		}
+		text := strings.ReplaceAll(strings.ToLower(strings.Join(parts, " ")), "ё", "е")
 		switch {
 		case f.Action != "" && e.Action != f.Action,
 			f.AssigneeID != 0 && a.AssigneeID != f.AssigneeID,

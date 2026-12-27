@@ -243,16 +243,24 @@ export function ModalForm({
     }
     setBusy(true);
     setProblem(null);
+    let result: unknown;
     try {
-      const result = await onSubmit();
-      toast.success(typeof success === "function" ? (success as (r: unknown) => string)(result) : success);
-      onDone(); // busy не снимаем: окно закрывается, повторно отправить нельзя
+      result = await onSubmit();
     } catch (err) {
       markShownInline(err);
       setProblem({ field: fieldOfError(err, form.current), text: errorText(err) });
       setBusy(false);
       onFailed?.();
+      return;
     }
+    // действие уже выполнено на сервере: что бы ни случилось дальше (текст тоста, перечитывание), это не «ошибка действия»,
+    // иначе окно скажет «не удалось», и человек отправит форму второй раз (дубль поручения)
+    try {
+      toast.success(typeof success === "function" ? (success as (r: unknown) => string)(result) : success);
+    } catch (err) {
+      console.error(err);
+    }
+    onDone(); // busy не снимаем: окно закрывается, повторно отправить нельзя
   }
 
   // noValidate: сообщения о пустых полях даёт сервер, на русском и в одном стиле

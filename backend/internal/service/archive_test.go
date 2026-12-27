@@ -105,10 +105,11 @@ func TestArchive(t *testing.T) {
 func TestArchiveKeepsNumbers(t *testing.T) {
 	e := newEnv()
 	in := CreateInput{Title: "[тест] Первое", AssigneeID: 3, GivenByID: 1, DueOn: "2026-12-30"}
-	id, err := e.svc.Create(ctx, assistant, in)
+	created, err := e.svc.Create(ctx, assistant, in)
 	if err != nil {
 		t.Fatal(err)
 	}
+	id := created.ID
 	a := e.repo.Items[id]
 	e.put(id, domain.StatusDone, 100, a.DueOn)
 	b := e.repo.Items[id]
@@ -118,10 +119,11 @@ func TestArchiveKeepsNumbers(t *testing.T) {
 		t.Fatal(err)
 	}
 	in.Title = "[тест] Второе"
-	id2, err := e.svc.Create(ctx, assistant, in)
+	created2, err := e.svc.Create(ctx, assistant, in)
 	if err != nil {
 		t.Fatal(err)
 	}
+	id2 := created2.ID
 	if first, second := e.repo.Items[id].Number, e.repo.Items[id2].Number; first != "ПР-2026-001" || second != "ПР-2026-002" {
 		t.Errorf("номера: %s, %s", first, second)
 	}

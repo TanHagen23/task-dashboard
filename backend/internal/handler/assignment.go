@@ -18,7 +18,7 @@ type assignmentService interface {
 	Filters(ctx context.Context, actor models.User) (models.ListFilters, error)
 	Detail(ctx context.Context, actor models.User, id int) (models.AssignmentDetail, error)
 	Options(ctx context.Context, actor models.User) (models.AssignmentOptions, error)
-	Create(ctx context.Context, actor models.User, in service.CreateInput) (int, error)
+	Create(ctx context.Context, actor models.User, in service.CreateInput) (models.CreatedAssignment, error)
 	Accept(ctx context.Context, actor models.User, id int) error
 	SetProgress(ctx context.Context, actor models.User, id, progress int) error
 	Submit(ctx context.Context, actor models.User, id int, in service.SubmitInput) error
