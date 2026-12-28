@@ -38,9 +38,11 @@ type MemRepo struct {
 	EmptyDepartments []string
 	// ProjectsList — проекты; число поручений берётся из Items (по названию проекта, без архивных)
 	ProjectsList []models.Project
-	FailApply    error // если задано, Apply отказывает после решения сервиса (как сбой БД)
-	nextID       int
-	nextSub      int
+	// UserNameOf — имя пользователя по номеру для записей журнала о пользователях (его задаёт MemUsers)
+	UserNameOf func(id int) string
+	FailApply  error // если задано, Apply отказывает после решения сервиса (как сбой БД)
+	nextID     int
+	nextSub    int
 }
 
 func NewMemRepo() *MemRepo {
@@ -540,18 +542,22 @@ func (m *MemRepo) activity(f models.ActivityFilter) []models.ActivityRow {
 		e := m.Log[i]
 		var a models.Assignment
 		var pr models.Project
+		userID, userName := 0, ""
+		if e.Entity == "user" && m.UserNameOf != nil {
+			userID, userName = e.EntityID, m.UserNameOf(e.EntityID)
+		}
 		if e.Entity == "project" {
 			for _, p := range m.ProjectsList {
 				if p.ID == e.EntityID {
 					pr = p
 				}
 			}
-		} else {
+		} else if e.Entity == "" {
 			a = m.Items[e.EntityID]
 		}
 		actor := fmt.Sprintf("user-%d", e.ActorID)
 		reason, _ := e.Details["reason"].(string)
-		parts := []string{a.Number, a.Title, pr.Name, actor, reason}
+		parts := []string{a.Number, a.Title, pr.Name, userName, actor, reason}
 		if p, ok := e.Details["project"].(string); ok { // «создано в проекте…»
 			parts = append(parts, p)
 		}
@@ -572,13 +578,48 @@ func (m *MemRepo) activity(f models.ActivityFilter) []models.ActivityRow {
 		out = append(out, models.ActivityRow{
 			ID: int64(i + 1), At: e.At, Actor: actor, Action: e.Action, Details: e.Details,
 			AssignmentID: a.ID, Number: a.Number, Title: a.Title, Archived: a.ArchivedAt != nil,
-			ProjectID: pr.ID, ProjectName: pr.Name,
+			ProjectID: pr.ID, ProjectName: pr.Name, UserID: userID, UserName: userName,
 		})
 	}
 	// сортировка по времени (новые сверху); порядок добавления сохраняется при равном времени
 	for i := 1; i < len(out); i++ {
 		for j := i; j > 0 && out[j].At.After(out[j-1].At); j-- {
 			out[j], out[j-1] = out[j-1], out[j]
+		}
+	}
+	return out
+}
+
+// AppendLog кладёт записи журнала о записи другого вида: entity — "user" (пользователь), "project" или "" (поручение).
+func (m *MemRepo) AppendLog(entity string, id int, events ...models.NewEvent) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, e := range events {
+		m.Log = append(m.Log, Logged{EntityID: id, Entity: entity, NewEvent: e})
+	}
+}
+
+// OpenAssignmentsOf — сколько у пользователя поручений не в статусе «исполнено» (как считает БД).
+func (m *MemRepo) OpenAssignmentsOf(userID int) int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := 0
+	for _, a := range m.Items {
+		if a.AssigneeID == userID && a.Status != domain.StatusDone {
+			n++
+		}
+	}
+	return n
+}
+
+// LogOf возвращает записи журнала о записи вида entity.
+func (m *MemRepo) LogOf(entity string, id int) []Logged {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []Logged
+	for _, e := range m.Log {
+		if e.EntityID == id && e.Entity == entity {
+			out = append(out, e)
 		}
 	}
 	return out

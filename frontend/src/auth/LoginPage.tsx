@@ -9,7 +9,7 @@ import { fetchAuthOptions } from "./api";
 import { useAuth } from "./AuthContext";
 import { canOpen, homePath, type Role } from "./roles";
 
-const quickRoles: Role[] = ["chief", "assistant", "executor"];
+const quickRoles: Role[] = ["chief", "assistant", "executor", "admin"];
 
 export function LoginPage() {
   const { state, login, devLogin } = useAuth();
@@ -43,7 +43,11 @@ export function LoginPage() {
       // ошибка показана под полем, тост её не повторяет
       markShownInline(err);
       const wrong = err instanceof ApiError && err.code === "invalid_credentials";
-      setError(wrong ? "auth.invalidCredentials" : "auth.failed");
+      const disabled = err instanceof ApiError && err.code === "account_disabled";
+      const noUser = err instanceof ApiError && err.code === "no_such_user";
+      setError(
+        wrong ? "auth.invalidCredentials" : disabled ? "auth.accountDisabled" : noUser ? "auth.noSuchUser" : "auth.failed",
+      );
       setBusy(false);
       if (wrong) {
         // неверный пароль: поле пустое и в фокусе, можно сразу набирать заново

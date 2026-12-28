@@ -1,0 +1,72 @@
+/* Пользователи: таблица, страница и окна. Цвета и отступы только из theme.css. */
+
+/* бейджи ролей: та же форма, что у статусов (.status), цвет — из theme.css */
+.role-chief {
+  --tone: var(--role-chief);
+}
+
+.role-assistant {
+  --tone: var(--role-assistant);
+}
+
+.role-executor {
+  --tone: var(--role-executor);
+}
+
+.role-admin {
+  --tone: var(--role-admin);
+}
+
+/* «Активен» — цвет «исполнено», «Отключён» — тихий серый */
+.status-active {
+  --tone: var(--status-done);
+}
+
+.status-disabled {
+  --tone: var(--status-new);
+}
+
+.user-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.user-avatar {
+  font-size: var(--font-badge);
+  font-weight: 600;
+}
+
+.user-login {
+  font-family: var(--font-mono);
+  font-size: var(--font-badge);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.data-table .col-user {
+  min-width: var(--col-title-min);
+}
+
+/* название отдела: две строки (.cell-department), поэтому колонке нужна ширина */
+.data-table .col-department {
+  min-width: var(--col-who-min);
+}
+
+/* поле пароля с кнопкой «показать пароль» справа внутри поля */
+.password-input {
+  position: relative;
+  display: block;
+}
+
+.field .password-input input {
+  padding-right: calc(var(--icon-button-size) + var(--space-2));
+}
+
+.password-input .icon-button {
+  position: absolute;
+  top: 50%;
+  right: var(--space-1);
+  transform: translateY(-50%);
+}

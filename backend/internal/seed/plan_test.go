@@ -345,3 +345,23 @@ func TestPlanProjectUpdatesCarryFromAndTo(t *testing.T) {
 		}
 	}
 }
+
+// Администратор системы есть в наборе: без отдела (отдел бывает только у начальника отдела) и без поручений.
+func TestPlanHasAdminWithoutBusinessData(t *testing.T) {
+	var admins []UserPlan
+	for _, u := range users {
+		if u.Role == "admin" {
+			admins = append(admins, u)
+		}
+	}
+	if len(admins) != 1 || admins[0].Login != "admin" || admins[0].FullName != "Администратор системы" || admins[0].Dept != -1 {
+		t.Fatalf("администратор в сиде: %+v", admins)
+	}
+	for _, o := range Build(time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)).Assignments {
+		for _, e := range o.Events {
+			if e.Actor < ActorChief || e.Actor > ActorAssignee {
+				t.Errorf("%s: событие не от начальника, помощника или исполнителя", o.Number)
+			}
+		}
+	}
+}

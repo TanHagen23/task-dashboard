@@ -2,6 +2,7 @@ package domain
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -16,9 +17,13 @@ func TestRoleMay(t *testing.T) {
 		CommandPostpone:  {RoleAssistant},
 		CommandArchive:   {RoleAssistant},
 		CommandUnarchive: {RoleAssistant},
+		// пользователей ведёт только администратор, а ему не достаётся ни одно действие над поручениями
+		CommandUserCreate: {RoleAdmin}, CommandUserEdit: {RoleAdmin}, CommandUserResetPassword: {RoleAdmin},
+		CommandUserDisable: {RoleAdmin}, CommandUserEnable: {RoleAdmin},
+		CommandProjectCreate: {RoleAssistant}, CommandProjectEdit: {RoleAssistant},
 	}
 	for c, roles := range want {
-		for _, r := range []Role{RoleChief, RoleAssistant, RoleExecutor} {
+		for _, r := range Roles {
 			if got := RoleMay(c, r); got != slices.Contains(roles, r) {
 				t.Errorf("RoleMay(%s, %s) = %v", c, r, got)
 			}
@@ -121,6 +126,30 @@ func TestArchiveAllows(t *testing.T) {
 		}
 		if ArchiveAllows(c, false) == (c == CommandUnarchive) {
 			t.Errorf("%s вне архива: %v", c, ArchiveAllows(c, false))
+		}
+	}
+}
+
+func TestAdminHasNoAssignmentCommands(t *testing.T) {
+	for _, s := range []Status{StatusNew, StatusInProgress, StatusInReview, StatusDone} {
+		for _, archived := range []bool{false, true} {
+			if got := Available(RoleAdmin, false, s, archived); len(got) != 0 {
+				t.Errorf("администратору доступно над поручением (%s, архив %v): %v", s, archived, got)
+			}
+		}
+	}
+	if !RoleAdmin.Valid() || Role("boss").Valid() {
+		t.Error("Role.Valid: admin допустим, boss нет")
+	}
+}
+
+func TestValidLogin(t *testing.T) {
+	for login, want := range map[string]bool{
+		"admin": true, "Head_Network": true, "a_1": true, "abc": true, strings.Repeat("a", 32): true,
+		"ab": false, "": false, strings.Repeat("a", 33): false, "иван": false, "a b": false, "a-b": false, "a.b": false, "a@b": false, "a\nb": false,
+	} {
+		if got := ValidLogin(login); got != want {
+			t.Errorf("ValidLogin(%q) = %v, ожидалось %v", login, got, want)
 		}
 	}
 }

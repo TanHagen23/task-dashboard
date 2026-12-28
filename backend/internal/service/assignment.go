@@ -230,6 +230,7 @@ func (s *AssignmentService) Options(ctx context.Context, actor models.User) (mod
 	if err != nil {
 		return models.AssignmentOptions{}, err
 	}
+	executors, chiefs = activePeople(executors), activePeople(chiefs) // отключённым поручение не дают
 	projects, err := s.repo.Projects(ctx)
 	if err != nil {
 		return models.AssignmentOptions{}, err
@@ -274,14 +275,14 @@ func (s *AssignmentService) Create(ctx context.Context, actor models.User, in Cr
 	if err != nil {
 		return models.CreatedAssignment{}, err
 	}
-	if !hasPerson(executors, in.AssigneeID) {
+	if !hasPerson(activePeople(executors), in.AssigneeID) {
 		return models.CreatedAssignment{}, models.ErrAssigneeInvalid
 	}
 	chiefs, err := s.repo.Chiefs(ctx)
 	if err != nil {
 		return models.CreatedAssignment{}, err
 	}
-	if !hasPerson(chiefs, in.GivenByID) {
+	if !hasPerson(activePeople(chiefs), in.GivenByID) {
 		return models.CreatedAssignment{}, models.ErrGivenByInvalid
 	}
 
@@ -643,4 +644,16 @@ func fileName(raw string) (string, error) {
 		name = string(r[:maxNameRunes-utf8.RuneCountInString(ext)]) + ext
 	}
 	return name, nil
+}
+
+// activePeople — без отключённых учётных записей: им поручение не дают и от их имени не заводят.
+// В фильтрах списков и журнала отключённые остаются: их старые поручения и записи никуда не делись.
+func activePeople(list []models.Person) []models.Person {
+	out := make([]models.Person, 0, len(list))
+	for _, p := range list {
+		if !p.Disabled {
+			out = append(out, p)
+		}
+	}
+	return out
 }

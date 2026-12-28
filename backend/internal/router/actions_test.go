@@ -79,7 +79,7 @@ func loginAs(t *testing.T, app http.Handler, who string) *http.Cookie {
 func sessions(t *testing.T, app http.Handler) map[string]*http.Cookie {
 	t.Helper()
 	m := map[string]*http.Cookie{"аноним": nil}
-	for _, login := range []string{"chief", "assistant", "head_a", "head_b"} {
+	for _, login := range []string{"chief", "assistant", "head_a", "head_b", "admin"} {
 		m[login] = signIn(t, app, login)
 	}
 	return m
@@ -98,23 +98,23 @@ func TestActionAccessMatrix(t *testing.T) {
 		want   map[string]int
 	}{
 		{"создать", domain.StatusNew, jsonReq("POST", "/api/assignments", `{"title":"Суть","assigneeId":4,"givenById":1,"dueOn":"2026-12-30"}`),
-			map[string]int{"аноним": unauth, "chief": forbidden, "assistant": created, "head_a": forbidden, "head_b": forbidden}},
+			map[string]int{"аноним": unauth, "chief": forbidden, "assistant": created, "head_a": forbidden, "head_b": forbidden, "admin": forbidden}},
 		{"справочники формы", domain.StatusNew, jsonReq("GET", "/api/assignments/options", ""),
-			map[string]int{"аноним": unauth, "chief": forbidden, "assistant": 200, "head_a": forbidden, "head_b": forbidden}},
+			map[string]int{"аноним": unauth, "chief": forbidden, "assistant": 200, "head_a": forbidden, "head_b": forbidden, "admin": forbidden}},
 		{"карточка", domain.StatusNew, jsonReq("GET", "/api/assignments/3", ""),
-			map[string]int{"аноним": unauth, "chief": 200, "assistant": 200, "head_a": 200, "head_b": notFound}},
+			map[string]int{"аноним": unauth, "chief": 200, "assistant": 200, "head_a": 200, "head_b": notFound, "admin": forbidden}},
 		{"принято", domain.StatusNew, jsonReq("POST", "/api/assignments/3/accept", ""),
-			map[string]int{"аноним": unauth, "chief": forbidden, "assistant": forbidden, "head_a": ok, "head_b": notFound}},
+			map[string]int{"аноним": unauth, "chief": forbidden, "assistant": forbidden, "head_a": ok, "head_b": notFound, "admin": forbidden}},
 		{"прогресс", domain.StatusInProgress, jsonReq("POST", "/api/assignments/3/progress", `{"progress":40}`),
-			map[string]int{"аноним": unauth, "chief": forbidden, "assistant": forbidden, "head_a": ok, "head_b": notFound}},
+			map[string]int{"аноним": unauth, "chief": forbidden, "assistant": forbidden, "head_a": ok, "head_b": notFound, "admin": forbidden}},
 		{"сдать", domain.StatusInProgress, formReq("/api/assignments/3/submit", "Готово", "", ""),
-			map[string]int{"аноним": unauth, "chief": forbidden, "assistant": forbidden, "head_a": ok, "head_b": notFound}},
+			map[string]int{"аноним": unauth, "chief": forbidden, "assistant": forbidden, "head_a": ok, "head_b": notFound, "admin": forbidden}},
 		{"подтвердить", domain.StatusInReview, jsonReq("POST", "/api/assignments/3/approve", ""),
-			map[string]int{"аноним": unauth, "chief": ok, "assistant": forbidden, "head_a": forbidden, "head_b": forbidden}},
+			map[string]int{"аноним": unauth, "chief": ok, "assistant": forbidden, "head_a": forbidden, "head_b": forbidden, "admin": forbidden}},
 		{"вернуть", domain.StatusInReview, jsonReq("POST", "/api/assignments/3/return", `{"reason":"Мало"}`),
-			map[string]int{"аноним": unauth, "chief": ok, "assistant": forbidden, "head_a": forbidden, "head_b": forbidden}},
+			map[string]int{"аноним": unauth, "chief": ok, "assistant": forbidden, "head_a": forbidden, "head_b": forbidden, "admin": forbidden}},
 		{"перенести срок", domain.StatusInProgress, jsonReq("POST", "/api/assignments/3/postpone", `{"dueOn":"2026-12-31","reason":"Причина"}`),
-			map[string]int{"аноним": unauth, "chief": forbidden, "assistant": ok, "head_a": forbidden, "head_b": forbidden}},
+			map[string]int{"аноним": unauth, "chief": forbidden, "assistant": ok, "head_a": forbidden, "head_b": forbidden, "admin": forbidden}},
 	}
 	for _, c := range cases {
 		for who, want := range c.want {

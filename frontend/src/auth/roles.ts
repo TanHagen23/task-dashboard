@@ -1,13 +1,13 @@
 import type { MessageKey } from "../i18n";
 import type { IconName } from "../shared/ui/Icon";
 
-export type Role = "chief" | "assistant" | "executor";
+export type Role = "chief" | "assistant" | "executor" | "admin";
 
 export interface Section {
   path: string;
   label: MessageKey;
   /** Значок пункта меню (shared/ui/Icon). */
-  icon: Extract<IconName, "dashboard" | "assignments" | "projects" | "departments" | "journal" | "my">;
+  icon: Extract<IconName, "dashboard" | "assignments" | "projects" | "departments" | "journal" | "my" | "users">;
   roles: readonly Role[];
 }
 
@@ -20,6 +20,8 @@ export const sections = {
   departments: { path: "/departments", label: "nav.departments", icon: "departments", roles: ["chief", "assistant"] },
   journal: { path: "/journal", label: "nav.journal", icon: "journal", roles: ["chief", "assistant"] },
   myAssignments: { path: "/my", label: "nav.myAssignments", icon: "my", roles: ["executor"] },
+  // администратор ведёт только учётные записи; к поручениям, проектам, дашборду и журналу доступа у него нет
+  users: { path: "/users", label: "nav.users", icon: "users", roles: ["admin"] },
 } as const satisfies Record<string, Section>;
 
 export const sectionsFor = (role: Role): Section[] =>

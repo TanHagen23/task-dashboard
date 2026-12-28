@@ -11,4 +11,5 @@ type Handlers struct {
 	Departments   *DepartmentHandler
 	Projects      *ProjectHandler
 	Notifications *NotificationHandler
+	Users         *UserHandler
 }

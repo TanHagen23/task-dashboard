@@ -95,6 +95,7 @@ func run(cmd string) error {
 		assignmentRepo := repository.NewAssignmentRepository(pool)
 		assignmentSvc := service.NewAssignmentService(assignmentRepo, files, clock.System{})
 		dashboardSvc := service.NewDashboardService(assignmentRepo, clock.System{})
+		userRepo := repository.NewUserRepository(pool)
 		handlers := handler.Handlers{
 			Health: handler.NewHealthHandler(healthSvc),
 			Auth: handler.NewAuthHandler(authSvc, handler.AuthOptions{
@@ -109,6 +110,7 @@ func run(cmd string) error {
 			Projects:    handler.NewProjectHandler(service.NewProjectService(assignmentRepo, clock.System{})),
 			Notifications: handler.NewNotificationHandler(
 				service.NewNotificationService(assignmentRepo, clock.System{})),
+			Users: handler.NewUserHandler(service.NewUserService(userRepo, clock.System{})),
 		}
 		if cfg.DevMode {
 			log.Print("APP_ENV=dev: включён быстрый вход по ролям без пароля")

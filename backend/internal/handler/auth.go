@@ -55,6 +55,10 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		respond.Error(w, http.StatusUnauthorized, "invalid_credentials")
 		return
 	}
+	if errors.Is(err, models.ErrAccountDisabled) {
+		respond.Error(w, http.StatusForbidden, "account_disabled")
+		return
+	}
 	if err != nil {
 		respond.Internal(w, r, err)
 		return

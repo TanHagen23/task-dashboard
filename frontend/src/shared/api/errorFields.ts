@@ -37,6 +37,22 @@ const FIELDS: Record<string, string[]> = {
   project_progress_invalid: ["progress"],
   project_progress_out_of_range: ["progress"],
   project_dates_order: ["endOn"],
+  user_name_required: ["fullName"],
+  user_name_too_long: ["fullName"],
+  user_login_required: ["login"],
+  user_login_invalid: ["login"],
+  user_login_taken: ["login"],
+  user_password_too_short: ["password"],
+  user_password_too_long: ["password"],
+  user_role_invalid: ["role"],
+  user_department_required: ["department"],
+  user_department_invalid: ["department"],
+  user_department_not_allowed: ["department"],
+  user_department_taken: ["department"],
+  // в окне «Изменить» отказ про роль стоит под полем «Роль»; в окне-подтверждении поля нет, и текст идёт абзацем
+  user_self_role: ["role"],
+  user_last_admin: ["role"],
+  user_has_open_assignments: ["role"],
 };
 
 /** Имя поля, к которому относится ошибка, если такое поле есть в форме (`root`); иначе undefined. */

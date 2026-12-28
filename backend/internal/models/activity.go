@@ -31,6 +31,8 @@ type ActivityRow struct {
 	Archived     bool
 	ProjectID    int // 0 — запись не о проекте
 	ProjectName  string
+	UserID       int // 0 — запись не о пользователе (учётной записи)
+	UserName     string
 }
 
 // ActivityView — строка журнала в ответе API.
@@ -47,6 +49,10 @@ type ActivityView struct {
 	Archived     bool           `json:"archived,omitempty"`
 	ProjectID    int            `json:"projectId,omitempty"`
 	ProjectName  string         `json:"project,omitempty"`
+	// UserID и UserName — над кем действие (user_created…): у начальника и помощника в журнале это текст без ссылки,
+	// страница пользователя им недоступна.
+	UserID   int    `json:"userId,omitempty"`
+	UserName string `json:"user,omitempty"`
 }
 
 // ActivityPage — ответ GET /api/activity: одна страница журнала, всего записей по фильтру

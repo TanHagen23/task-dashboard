@@ -21,6 +21,12 @@ const (
 	// но роль и права описаны тут же, а список allowed у проекта строится из них.
 	CommandProjectCreate Command = "project_create"
 	CommandProjectEdit   Command = "project_edit"
+	// Пользователи: только администратор. В Available их нет; список allowed у пользователя строится из этих команд.
+	CommandUserCreate        Command = "user_create"
+	CommandUserEdit          Command = "user_edit"
+	CommandUserResetPassword Command = "user_reset_password"
+	CommandUserDisable       Command = "user_disable"
+	CommandUserEnable        Command = "user_enable"
 )
 
 // MaxProgress — до подтверждения начальником процент не больше 99.
@@ -38,6 +44,8 @@ func RoleMay(c Command, r Role) bool {
 	case CommandCreate, CommandPostpone, CommandArchive, CommandUnarchive, CommandProject,
 		CommandProjectCreate, CommandProjectEdit:
 		return r == RoleAssistant
+	case CommandUserCreate, CommandUserEdit, CommandUserResetPassword, CommandUserDisable, CommandUserEnable:
+		return r == RoleAdmin
 	}
 	return false
 }

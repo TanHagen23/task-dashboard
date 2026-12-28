@@ -127,12 +127,12 @@ func (r *AssignmentRepository) History(ctx context.Context, id int) ([]models.Ev
 }
 
 func (r *AssignmentRepository) Executors(ctx context.Context) ([]models.Person, error) {
-	return r.people(ctx, `SELECT u.id, u.full_name, d.name FROM users u JOIN departments d ON d.id = u.department_id
+	return r.people(ctx, `SELECT u.id, u.full_name, d.name, NOT u.active FROM users u JOIN departments d ON d.id = u.department_id
 		WHERE u.role = 'executor' ORDER BY d.name`)
 }
 
 func (r *AssignmentRepository) Chiefs(ctx context.Context) ([]models.Person, error) {
-	return r.people(ctx, `SELECT u.id, u.full_name, '' FROM users u WHERE u.role = 'chief' ORDER BY u.id`)
+	return r.people(ctx, `SELECT u.id, u.full_name, '', NOT u.active FROM users u WHERE u.role = 'chief' ORDER BY u.id`)
 }
 
 func (r *AssignmentRepository) people(ctx context.Context, sql string) ([]models.Person, error) {
@@ -142,7 +142,7 @@ func (r *AssignmentRepository) people(ctx context.Context, sql string) ([]models
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (models.Person, error) {
 		var p models.Person
-		err := row.Scan(&p.ID, &p.FullName, &p.Department)
+		err := row.Scan(&p.ID, &p.FullName, &p.Department, &p.Disabled)
 		return p, err
 	})
 }

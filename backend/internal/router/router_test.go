@@ -66,6 +66,7 @@ func newUsers() fakeUsers {
 		"assistant": {ID: 2, Login: "assistant", Role: domain.RoleAssistant},
 		"head_a":    {ID: 3, Login: "head_a", Role: domain.RoleExecutor},
 		"head_b":    {ID: 4, Login: "head_b", Role: domain.RoleExecutor},
+		"admin":     {ID: 5, Login: "admin", Role: domain.RoleAdmin}, // только «Пользователи»: ко всему остальному 403
 	}
 }
 
@@ -95,11 +96,21 @@ func newApp(t *testing.T, users fakeUsers, devLogin bool) http.Handler {
 
 func newAppWithStore(t *testing.T, users fakeUsers, devLogin bool) (http.Handler, *testsupport.MemRepo) {
 	t.Helper()
-	auth, err := service.NewAuthService(users, secret, time.Hour, clock.Fixed(now))
+	return buildApp(t, users, newStore(), devLogin)
+}
+
+// buildApp собирает приложение: вход идёт по authRepo, а «Пользователи» — по своему хранилищу в памяти
+// (для проверки прав его достаточно; сквозные сценарии с входом новых пользователей — newAdminApp).
+func buildApp(t *testing.T, authRepo interface {
+	ByLogin(ctx context.Context, login string) (models.Credentials, error)
+	ByID(ctx context.Context, id int) (models.User, error)
+	FirstByRole(ctx context.Context, role domain.Role) (models.User, error)
+}, store *testsupport.MemRepo, devLogin bool) (http.Handler, *testsupport.MemRepo) {
+	t.Helper()
+	auth, err := service.NewAuthService(authRepo, secret, time.Hour, clock.Fixed(now))
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := newStore()
 	assignments := service.NewAssignmentService(store, testsupport.NewMemFiles(), clock.Fixed(now))
 	return New(handler.Handlers{
 		Health:      handler.NewHealthHandler(okHealth{}),
@@ -111,6 +122,7 @@ func newAppWithStore(t *testing.T, users fakeUsers, devLogin bool) (http.Handler
 		Projects:    handler.NewProjectHandler(service.NewProjectService(store, clock.Fixed(now))),
 		Notifications: handler.NewNotificationHandler(
 			service.NewNotificationService(store, clock.Fixed(now))),
+		Users: handler.NewUserHandler(service.NewUserService(testsupport.NewMemUsers(store), clock.Fixed(now))),
 	}, auth), store
 }
 
@@ -293,7 +305,7 @@ func TestDevLogin(t *testing.T) {
 	if rec.Code != http.StatusOK || len(rec.Result().Cookies()) != 1 {
 		t.Errorf("dev-вход: %d %s", rec.Code, rec.Body)
 	}
-	if rec := do(on, http.MethodPost, "/api/auth/dev-login", `{"role":"admin"}`, nil); rec.Code != http.StatusBadRequest {
+	if rec := do(on, http.MethodPost, "/api/auth/dev-login", `{"role":"boss"}`, nil); rec.Code != http.StatusBadRequest {
 		t.Errorf("неизвестная роль: код %d", rec.Code)
 	}
 }

@@ -85,7 +85,7 @@ func (s *JournalService) Page(ctx context.Context, actor models.User, q JournalQ
 		out.Items = append(out.Items, models.ActivityView{
 			ID: r.ID, At: stampTime(r.At), Actor: r.Actor, ActorRole: r.ActorRole, Action: r.Action, Details: r.Details,
 			AssignmentID: r.AssignmentID, Number: r.Number, Title: r.Title, Archived: r.Archived,
-			ProjectID: r.ProjectID, ProjectName: r.ProjectName,
+			ProjectID: r.ProjectID, ProjectName: r.ProjectName, UserID: r.UserID, UserName: r.UserName,
 		})
 	}
 	return out, nil

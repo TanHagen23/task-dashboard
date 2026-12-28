@@ -20,6 +20,11 @@
   --status-done: var(--accent);
   --status-overdue: #e5594a;
   --required: var(--status-overdue); /* звёздочка у обязательных полей: 4,7:1 к карточке */
+  /* бейджи ролей в «Пользователях»; текст бейджа смешан с цветом текста, как у статусов */
+  --role-chief: #a78bfa;
+  --role-assistant: #5aa9e6;
+  --role-executor: var(--accent);
+  --role-admin: #e08fbf;
 
   /* как на макетах */
   --radius-card: 12px;

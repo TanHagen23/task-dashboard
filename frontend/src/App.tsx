@@ -20,6 +20,8 @@ import { AppLayout } from "./shared/layout/AppLayout";
 import { NotFoundPage } from "./shared/layout/NotFoundPage";
 import { ToastProvider } from "./shared/toast/ToastProvider";
 import { ErrorBoundary } from "./shared/ui/ErrorBoundary";
+import { UserDetailPage } from "./users/UserDetailPage";
+import { UsersPage } from "./users/UsersPage";
 
 const pages = [
   { ...sections.dashboard, element: <DashboardPage /> },
@@ -28,9 +30,10 @@ const pages = [
   { ...sections.departments, element: <DepartmentsPage /> },
   { ...sections.journal, element: <JournalPage /> },
   { ...sections.myAssignments, element: <MyAssignmentsPage /> },
+  { ...sections.users, element: <UsersPage /> },
 ];
 
-// Страницы без пункта меню: карточки поручения и проекта. Роль проверяет и сервер.
+// Страницы без пункта меню: карточки поручения, проекта и пользователя. Роль проверяет и сервер.
 // «Новое поручение» — окно на странице «Поручения», отдельной страницы нет.
 const subPages = [
   {
@@ -47,6 +50,11 @@ const subPages = [
     path: "/projects/:id",
     roles: ["chief", "assistant"] as const,
     element: <ProjectDetailPage />,
+  },
+  {
+    path: "/users/:id",
+    roles: ["admin"] as const,
+    element: <UserDetailPage />,
   },
 ];
 

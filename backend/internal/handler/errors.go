@@ -29,7 +29,10 @@ func ruleStatus(code string) int {
 	case models.ErrInvalidTransition.Code, models.ErrAcceptFirst.Code,
 		models.ErrArchived.Code, models.ErrArchiveNotDone.Code, models.ErrNotArchived.Code:
 		return http.StatusConflict
-	case models.ErrProjectNameTaken.Code:
+	case models.ErrProjectNameTaken.Code,
+		models.ErrUserLoginTaken.Code, models.ErrUserDepartmentTaken.Code, models.ErrUserSelfDisable.Code,
+		models.ErrUserSelfRole.Code, models.ErrUserLastAdmin.Code, models.ErrUserOpenAssignments.Code,
+		models.ErrUserAlreadyDisabled.Code, models.ErrUserAlreadyActive.Code:
 		return http.StatusConflict
 	case models.ErrFileTooLarge.Code:
 		return http.StatusRequestEntityTooLarge

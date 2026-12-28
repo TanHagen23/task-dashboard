@@ -35,11 +35,11 @@ func TestArchiveAccess(t *testing.T) {
 		want     map[string]int
 	}{
 		{"в архив", false, jsonReq("POST", "/api/assignments/3/archive", ""),
-			map[string]int{"аноним": unauth, "chief": forbidden, "assistant": ok, "head_a": forbidden, "head_b": forbidden}},
+			map[string]int{"аноним": unauth, "chief": forbidden, "assistant": ok, "head_a": forbidden, "head_b": forbidden, "admin": forbidden}},
 		{"из архива", true, jsonReq("POST", "/api/assignments/3/unarchive", ""),
-			map[string]int{"аноним": unauth, "chief": forbidden, "assistant": ok, "head_a": forbidden, "head_b": forbidden}},
+			map[string]int{"аноним": unauth, "chief": forbidden, "assistant": ok, "head_a": forbidden, "head_b": forbidden, "admin": forbidden}},
 		{"список архива", true, jsonReq("GET", "/api/assignments/archive", ""),
-			map[string]int{"аноним": unauth, "chief": 200, "assistant": 200, "head_a": forbidden, "head_b": forbidden}},
+			map[string]int{"аноним": unauth, "chief": 200, "assistant": 200, "head_a": forbidden, "head_b": forbidden, "admin": forbidden}},
 	}
 	for _, c := range cases {
 		for who, want := range c.want {

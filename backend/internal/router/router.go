@@ -66,6 +66,16 @@ func New(h handler.Handlers, auth middleware.Authenticator) http.Handler {
 	mux.Handle("PUT /api/projects/{id}", middleware.RequireRole(auth, http.HandlerFunc(h.Projects.Update), domain.RoleAssistant))
 	mux.Handle("GET /api/notifications", middleware.RequireRole(auth, http.HandlerFunc(h.Notifications.Get), any3...))
 
+	// «Пользователи»: только администратор; ему, в свою очередь, закрыты поручения, проекты, дашборд, журнал и колокольчик
+	admin := func(fn http.HandlerFunc) http.Handler { return middleware.RequireRole(auth, fn, domain.RoleAdmin) }
+	mux.Handle("GET /api/users", admin(h.Users.List))
+	mux.Handle("GET /api/users/{id}", admin(h.Users.Get))
+	mux.Handle("POST /api/users", admin(h.Users.Create))
+	mux.Handle("PUT /api/users/{id}", admin(h.Users.Update))
+	mux.Handle("POST /api/users/{id}/password", admin(h.Users.ResetPassword))
+	mux.Handle("POST /api/users/{id}/disable", admin(h.Users.Disable))
+	mux.Handle("POST /api/users/{id}/enable", admin(h.Users.Enable))
+
 	// все изменяющие запросы, включая вход и выход, — только со страницы приложения (CSRF)
 	return middleware.SameOrigin(mux)
 }

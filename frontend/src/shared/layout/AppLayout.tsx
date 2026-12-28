@@ -88,6 +88,7 @@ function Topbar({
   burger: RefObject<HTMLButtonElement | null>;
   onMenu: () => void;
 }) {
+  const { role } = useUser();
   return (
     <header className="topbar">
       <button
@@ -103,7 +104,8 @@ function Topbar({
       </button>
       {/* пометка про данные живёт в шапке, а не рядом с заголовком страницы */}
       <span className="sample-badge">{t("app.sampleBadge")}</span>
-      <Bell />
+      {/* у администратора поручений нет, и колокольчик ему не нужен (сервер отвечает ему 403) */}
+      {role !== "admin" && <Bell />}
       <UserMenu />
     </header>
   );

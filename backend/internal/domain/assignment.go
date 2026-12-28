@@ -102,6 +102,7 @@ var JournalActions = []string{
 	ActionAssignmentSubmitted, ActionAssignmentReturned, ActionAssignmentApproved,
 	ActionAssignmentDeadlineChanged, ActionAssignmentArchived, ActionAssignmentUnarchived,
 	ActionAssignmentProjectChanged, ActionProjectCreated, ActionProjectUpdated,
+	ActionUserCreated, ActionUserUpdated, ActionUserPasswordReset, ActionUserDisabled, ActionUserEnabled,
 }
 
 // DashboardWeeks — сколько ближайших недель показывает дашборд.

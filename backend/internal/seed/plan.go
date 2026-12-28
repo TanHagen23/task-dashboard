@@ -89,6 +89,7 @@ var users = []UserPlan{
 	{"head_reports", "Бахтиёр Холов", "executor", 3},
 	{"head_legal", "Саидахмад Назаров", "executor", 4},
 	{"head_digital", "Умеда Шарипова", "executor", 5},
+	{"admin", "Администратор системы", "admin", -1}, // только «Пользователи»: к поручениям доступа нет
 }
 
 // projectSpec — проект. Дни — от сегодняшнего: startAgo и createdAgo назад, endIn вперёд (отрицательное — срок прошёл),

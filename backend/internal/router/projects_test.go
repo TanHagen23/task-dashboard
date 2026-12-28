@@ -60,7 +60,7 @@ func TestProjectAccessMatrix(t *testing.T) {
 		{"изменить", jsonReq("PUT", "/api/projects/1", projectWith("progress", "55")),
 			map[string]int{"аноним": unauth, "chief": forbidden, "assistant": noContent, "head_a": forbidden}},
 		{"сменить проект у поручения", jsonReq("POST", "/api/assignments/3/project", `{"projectId":1}`),
-			map[string]int{"аноним": unauth, "chief": forbidden, "assistant": noContent, "head_a": forbidden, "head_b": forbidden}},
+			map[string]int{"аноним": unauth, "chief": forbidden, "assistant": noContent, "head_a": forbidden, "head_b": forbidden, "admin": forbidden}},
 	}
 	for _, c := range cases {
 		for who, want := range c.want {
@@ -77,7 +77,7 @@ func TestProjectAccessMatrix(t *testing.T) {
 // Отказ по роли не должен ничего менять: проверяем состояние после запрещённых запросов.
 func TestForbiddenProjectWritesChangeNothing(t *testing.T) {
 	app, _, s := storeWithProject(t)
-	for _, who := range []string{"chief", "head_a", "head_b"} {
+	for _, who := range []string{"chief", "head_a", "head_b", "admin"} {
 		jsonReq("POST", "/api/projects", projectWith("name", `"Чужой"`)).send(app, s[who])
 		jsonReq("PUT", "/api/projects/1", projectWith("progress", "99")).send(app, s[who])
 		jsonReq("POST", "/api/assignments/3/project", `{"projectId":1}`).send(app, s[who])

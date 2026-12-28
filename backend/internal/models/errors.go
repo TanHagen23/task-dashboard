@@ -6,6 +6,9 @@ var (
 	ErrNotFound           = errors.New("не найдено")
 	ErrInvalidCredentials = errors.New("неверный логин или пароль")
 	ErrUnauthenticated    = errors.New("нет действующей сессии")
+	// ErrAccountDisabled — пароль верный, но учётную запись отключил администратор.
+	// Сообщается только после верного пароля: так логин нельзя перебирать, выясняя, что он существует.
+	ErrAccountDisabled = errors.New("учётная запись отключена")
 )
 
 // RuleError — отказ по правилам предметной области. Код уходит на фронт,
@@ -63,6 +66,27 @@ var (
 	ErrProjectProgressRange    = rule("project_progress_out_of_range")
 	ErrProjectDatesOrder       = rule("project_dates_order") // окончание раньше начала
 	ErrProjectNoChanges        = rule("project_no_changes")
+
+	// Пользователи (админ-панель)
+	ErrUserNameRequired      = rule("user_name_required")
+	ErrUserNameTooLong       = rule("user_name_too_long")
+	ErrUserLoginRequired     = rule("user_login_required")
+	ErrUserLoginInvalid      = rule("user_login_invalid") // не латиница, цифры и «_», или не 3–32 знака
+	ErrUserLoginTaken        = rule("user_login_taken")   // логин уникален без учёта регистра
+	ErrUserPasswordShort     = rule("user_password_too_short")
+	ErrUserPasswordLong      = rule("user_password_too_long")
+	ErrUserRoleInvalid       = rule("user_role_invalid")
+	ErrUserDepartmentNeeded  = rule("user_department_required")    // у начальника отдела отдел обязателен
+	ErrUserDepartmentInvalid = rule("user_department_invalid")     // нет такого отдела
+	ErrUserDepartmentNotUsed = rule("user_department_not_allowed") // отдел только у начальника отдела
+	ErrUserDepartmentTaken   = rule("user_department_taken")       // в отделе один начальник
+	ErrUserNoChanges         = rule("user_no_changes")
+	ErrUserSelfDisable       = rule("user_self_disable") // нельзя отключить самого себя
+	ErrUserSelfRole          = rule("user_self_role")    // нельзя сменить себе роль
+	ErrUserLastAdmin         = rule("user_last_admin")   // последнего активного администратора не отключить и не лишить роли
+	ErrUserOpenAssignments   = rule("user_has_open_assignments")
+	ErrUserAlreadyDisabled   = rule("user_already_disabled")
+	ErrUserAlreadyActive     = rule("user_already_active")
 )
 
 // Is позволяет errors.Is(err, models.ErrInvalidTransition) сравнивать по коду.

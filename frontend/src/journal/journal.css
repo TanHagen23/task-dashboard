@@ -78,6 +78,25 @@
   --tone: var(--status-review);
 }
 
+/* действия над учётными записями: создан и включён — «исполнено», пароль сброшен — внимание, отключён — тихий серый */
+.journal-action-user_created,
+.journal-action-user_enabled {
+  --tone: var(--status-done);
+}
+
+.journal-action-user_password_reset {
+  --tone: var(--status-review);
+}
+
+.journal-action-user_disabled {
+  --tone: var(--status-new);
+}
+
+/* имя пользователя в журнале без ссылки: страница пользователя начальнику и помощнику недоступна */
+.journal-user {
+  font-weight: 600;
+}
+
 /* подробности не длиннее двух строк: строка таблицы не растёт, полный текст — в подсказке */
 .data-table .col-details .cell-stack > small {
   display: -webkit-box;

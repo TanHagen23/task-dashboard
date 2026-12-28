@@ -50,6 +50,10 @@ func (s *AuthService) Login(ctx context.Context, login, password string) (models
 	if bcrypt.CompareHashAndPassword([]byte(cred.PasswordHash), []byte(password)) != nil {
 		return models.User{}, "", models.ErrInvalidCredentials
 	}
+	// об отключении говорим только тому, кто знает пароль: логины перебором не проверить
+	if cred.User.Disabled {
+		return models.User{}, "", models.ErrAccountDisabled
+	}
 	token, err := s.issue(cred.User)
 	return cred.User, token, err
 }
@@ -74,7 +78,7 @@ func (s *AuthService) issue(u models.User) (string, error) {
 }
 
 // Authenticate проверяет токен и читает пользователя из БД. Роль берётся из БД, а не из токена,
-// поэтому смена роли или удаление пользователя действуют сразу.
+// поэтому смена роли, отключение и удаление пользователя действуют сразу.
 func (s *AuthService) Authenticate(ctx context.Context, token string) (models.User, error) {
 	var claims jwt.RegisteredClaims
 	_, err := jwt.ParseWithClaims(token, &claims, func(*jwt.Token) (any, error) { return s.secret, nil },
@@ -91,6 +95,9 @@ func (s *AuthService) Authenticate(ctx context.Context, token string) (models.Us
 	user, err := s.users.ByID(ctx, id)
 	if errors.Is(err, models.ErrNotFound) {
 		return models.User{}, models.ErrUnauthenticated
+	}
+	if err == nil && user.Disabled {
+		return models.User{}, models.ErrUnauthenticated // отключили — действующая сессия перестаёт работать сразу
 	}
 	return user, err
 }

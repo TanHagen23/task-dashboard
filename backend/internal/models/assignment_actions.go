@@ -62,6 +62,8 @@ type Person struct {
 	ID         int    `json:"id"`
 	FullName   string `json:"fullName"`
 	Department string `json:"department,omitempty"`
+	// Disabled — учётная запись отключена: в списках для фильтров остаётся (старые поручения), выбрать в форме нельзя.
+	Disabled bool `json:"-"`
 }
 
 // ListFilters — из чего выбирать в фильтрах списков: ответственные, отделы и проекты (названия).

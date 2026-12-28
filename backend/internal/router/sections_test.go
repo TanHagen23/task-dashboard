@@ -46,8 +46,9 @@ func decode[T any](t *testing.T, rec interface{ Bytes() []byte }) T {
 
 func TestNewSectionsAccess(t *testing.T) {
 	const ok, unauth, forbidden = http.StatusOK, http.StatusUnauthorized, http.StatusForbidden
-	staff := map[string]int{"аноним": unauth, "chief": ok, "assistant": ok, "head_a": forbidden, "head_b": forbidden}
-	everyone := map[string]int{"аноним": unauth, "chief": ok, "assistant": ok, "head_a": ok, "head_b": ok}
+	// администратор не видит ни журнал, ни отделы, ни колокольчик: ему открыты только «Пользователи»
+	staff := map[string]int{"аноним": unauth, "chief": ok, "assistant": ok, "head_a": forbidden, "head_b": forbidden, "admin": forbidden}
+	everyone := map[string]int{"аноним": unauth, "chief": ok, "assistant": ok, "head_a": ok, "head_b": ok, "admin": forbidden}
 	cases := map[string]map[string]int{
 		"/api/activity": staff,
 		// фильтр в адресе не открывает журнал исполнителю
@@ -177,7 +178,7 @@ func TestProjects(t *testing.T) {
 			t.Errorf("%s: %+v", who, got.Items)
 		}
 	}
-	for _, who := range []string{"head_a", "head_b"} {
+	for _, who := range []string{"head_a", "head_b", "admin"} {
 		if rec := jsonReq(http.MethodGet, "/api/projects", "").send(app, s[who]); rec.Code != http.StatusForbidden {
 			t.Errorf("%s: код %d, ожидался 403", who, rec.Code)
 		}

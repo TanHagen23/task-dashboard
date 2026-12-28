@@ -3,6 +3,8 @@ import { Link } from "react-router";
 import { t, tryT } from "../i18n";
 import { changedFields, changesWithValues, hasValues } from "../projects/changes";
 import type { ProjectChange } from "../projects/types";
+import { eventLines } from "../users/events";
+import type { UserEvent } from "../users/types";
 import { formatDate, formatDateTime } from "../shared/format";
 import { Page } from "../shared/layout/Page";
 import { DataTable, type Column } from "../shared/ui/DataTable";
@@ -43,6 +45,12 @@ export function entryDetails(e: JournalEntry): { text?: string; reason?: string 
       if (!changes.length) return {};
       // новые записи несут «было → стало»; у старых только поля, их показываем как раньше
       return { text: hasValues(changes) ? changesWithValues(changes) : t("journal.changed", { fields: changedFields(changes) }) };
+    }
+    case "user_created":
+    case "user_updated": {
+      // роль и отдел новой записи, «было → стало» у правки; пароля в записях нет
+      const lines = eventLines({ action: e.action, details: d as UserEvent["details"] });
+      return lines.length ? { text: lines.join("; ") } : {};
     }
   }
   return {};
@@ -92,6 +100,12 @@ function columns(): Column<JournalEntry>[] {
               {e.project}
             </Link>
             <small className="muted">{t("journal.projectMark")}</small>
+          </>
+        ) : e.userId ? (
+          // начальнику и помощнику страница пользователя недоступна: имя без ссылки
+          <>
+            <span className="journal-user">{e.user}</span>
+            <small className="muted">{t("journal.userMark")}</small>
           </>
         ) : (
           "—"

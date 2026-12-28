@@ -1,4 +1,4 @@
-// Smoke-тест: вход под тремя ролями и обход всех разделов. Только чтение: ничего не создаёт и не меняет
+// Smoke-тест: вход под четырьмя ролями (начальник Службы, помощник, исполнитель, администратор) и обход всех разделов. Только чтение: ничего не создаёт и не меняет
 // (поиск и фильтры меняют лишь адрес страницы).
 //   npm run smoke
 // Приложение должно быть запущено (npm run dev) на уже посеянной базе.
@@ -28,6 +28,8 @@ const ROLES = [
   { role: "chief", login: "chief", quick: "Начальник Службы" },
   { role: "assistant", login: "assistant", quick: "Помощник" },
   { role: "executor", login: "head_network", quick: "Исполнитель" },
+  // администратор: только «Пользователи»; список и страница пользователя читаются, окна открываются и закрываются, ничего не создаётся
+  { role: "admin", login: "admin", quick: "Администратор" },
 ];
 
 const ALLOWED_WRITES = ["/api/auth/login", "/api/auth/dev-login", "/api/auth/logout"];
@@ -35,10 +37,12 @@ const ERROR_TEXT =
   /Не удалось|Сервер недоступен|Что-то пошло не так|Нет связи|Нет доступа к этому разделу|Страница не найдена|Поручение не найдено|Проект не найден/;
 
 // списки, у которых есть карточки, и списки с вкладками (адреса меню)
-const LISTS = new Set(["/assignments", "/projects", "/my"]);
+const LISTS = new Set(["/assignments", "/projects", "/my", "/users"]);
 const TABBED = new Set(["/assignments", "/my"]);
 // списки с поиском и фильтрами в адресе: проверяется, что поиск не затирает фильтр, выбранный сразу после ввода
-const SEARCHABLE = new Set(["/assignments", "/my", "/journal", "/projects"]);
+const SEARCHABLE = new Set(["/assignments", "/my", "/journal", "/projects", "/users"]);
+// что вводить в поиск: цифра есть в номерах, договорах и датах, а в «Пользователях» ищут по ФИО или логину
+const SEARCH_TERM = { "/users": "a" };
 
 const results = []; // { role, step, problems[] }
 
@@ -224,7 +228,7 @@ async function runRole(browser, who, mobile = false) {
         const select = page.locator(".filter-bar select").first();
         if (mobile) await page.locator(".filter-toggle").click(); // на телефоне фильтры в раскрывающемся блоке
         const value = await select.locator("option").nth(1).getAttribute("value");
-        await search.fill("0"); // цифра есть в номерах, договорах и датах: список не пустой
+        await search.fill(SEARCH_TERM[href] ?? "0");
         await select.selectOption(value); // сразу, не дожидаясь задержки поиска
         await page.waitForTimeout(900); // задержка поиска прошла, адрес записан
         const keys = await page.evaluate(() => [...new URL(location.href).searchParams.keys()]);
@@ -272,7 +276,7 @@ async function runRole(browser, who, mobile = false) {
   }
 
   // журнал: у проекта значения «было → стало», у исполнителя подпись роли «Начальник отдела»
-  if (!mobile && who.role !== "executor") {
+  if (!mobile && (who.role === "chief" || who.role === "assistant")) {
     await step("журнал: значения проекта и роль «Начальник отдела»", async () => {
       // записи отбираются фильтром: новые события (в том числе от других проверок) уводят их с первой страницы
       const rowsOf = async (action) => {
@@ -291,7 +295,7 @@ async function runRole(browser, who, mobile = false) {
   }
 
   // страница журнала за последней (адрес остался от прежнего фильтра): сервер отдаёт последнюю, «пусто» не показывается
-  if (who.role !== "executor") {
+  if (who.role === "chief" || who.role === "assistant") {
     await step("журнал: страница за последней сжимается до последней", async () => {
       await page.goto(`${BASE}/journal?page=99`);
       await page.locator("main tbody tr").first().waitFor({ timeout: 15000 });
@@ -325,11 +329,45 @@ async function runRole(browser, who, mobile = false) {
     });
   }
 
-  await step("колокольчик", async () => {
-    await page.locator(".bell-button").click();
-    await page.locator(".bell-menu").waitFor({ state: "visible" });
-    await page.keyboard.press("Escape");
-  });
+  // окно «Новый пользователь» (только открыть и закрыть): «*» у ФИО, логина, пароля, повтора и роли; отдел — только у начальника отдела
+  if (who.role === "admin") {
+    await step("окно «Новый пользователь»: звёздочки, пароль скрыт, отдел только у начальника отдела", async () => {
+      await openSection("/users");
+      await page.getByRole("button", { name: "Добавить" }).click();
+      const dialog = page.locator('[role="dialog"]');
+      await dialog.locator('input[data-field="fullName"]').waitFor({ state: "visible", timeout: 15000 });
+      const starred = () =>
+        dialog.locator(".field-wrap").evaluateAll((ws) =>
+          ws.filter((w) => w.querySelector(".required-mark")).map((w) => w.querySelector("[data-field]").getAttribute("data-field")),
+        );
+      if ((await starred()).join() !== "fullName,login,password,passwordRepeat,role") problems.push(`звёздочки у полей: ${(await starred()).join() || "нет"}`);
+      const type = (name) => dialog.locator(`input[data-field="${name}"]`).getAttribute("type");
+      if ((await type("password")) !== "password" || (await type("passwordRepeat")) !== "password") problems.push("пароль не скрыт по умолчанию");
+      await dialog.getByRole("button", { name: "Показать пароль" }).first().click();
+      if ((await type("password")) !== "text") problems.push("«показать пароль» не показывает пароль");
+      if (await dialog.locator('select[data-field="department"]').isEnabled()) problems.push("отдел доступен до выбора роли «Начальник отдела»");
+      await dialog.locator('select[data-field="role"]').selectOption("executor");
+      if (!(await dialog.locator(".field-wrap:has([data-field=department]) .required-mark").count())) problems.push("у начальника отдела нет «*» у отдела");
+      if ((await dialog.locator('[data-field="password"][aria-required=true]').count()) !== 1) problems.push("у пароля нет aria-required");
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "detached" });
+    });
+  }
+
+  // у администратора нет поручений, и колокольчика в шапке нет
+  if (who.role !== "admin") {
+    await step("колокольчик", async () => {
+      await page.locator(".bell-button").click();
+      await page.locator(".bell-menu").waitFor({ state: "visible" });
+      await page.keyboard.press("Escape");
+    });
+  } else {
+    await step("у администратора нет колокольчика, меню только «Пользователи»", async () => {
+      if (await page.locator(".bell-button").count()) problems.push("у администратора есть колокольчик");
+      const hrefs = await page.locator("nav.nav a").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
+      if (hrefs.join() !== "/users") problems.push(`меню администратора: ${hrefs.join()}`);
+    });
+  }
 
   await step("меню пользователя и выход", async () => {
     await page.locator('button[aria-haspopup="menu"]').last().click();
