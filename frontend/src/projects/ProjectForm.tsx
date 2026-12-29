@@ -54,6 +54,7 @@ function Fields({
   const [name, setName] = useState(project?.name ?? "");
   const [partner, setPartner] = useState(project?.partner ?? "");
   const [contract, setContract] = useState(project?.contract ?? "");
+  const [contractUntil, setContractUntil] = useState(project?.contractUntil ?? "");
   const [stage, setStage] = useState(project?.stage ?? "");
   const [departmentId, setDepartmentId] = useState(project?.departmentId ? String(project.departmentId) : "");
   const [status, setStatus] = useState<ProjectStatus>(project?.status ?? "on_track");
@@ -81,6 +82,7 @@ function Fields({
     name,
     partner,
     contract,
+    contractUntil,
     stage,
     departmentId: Number(departmentId),
     status,
@@ -119,10 +121,13 @@ function Fields({
         <Field name="contract" required label={t("project.contract")}>
           <input value={contract} onChange={(e) => setContract(e.target.value)} maxLength={50} />
         </Field>
-        <Field name="stage" required label={t("project.stage")}>
-          <input value={stage} onChange={(e) => setStage(e.target.value)} maxLength={100} />
+        <Field name="contractUntil" label={t("project.contractUntil")}>
+          <DateInput value={contractUntil} onChange={(e) => setContractUntil(e.target.value)} />
         </Field>
       </div>
+      <Field name="stage" required label={t("project.stage")}>
+        <input value={stage} onChange={(e) => setStage(e.target.value)} maxLength={100} />
+      </Field>
       <Field name="department" required label={t("project.department")}>
         <select value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
           <option value="">{t("project.chooseDepartment")}</option>

@@ -14,7 +14,7 @@ import (
 // Поручения проекта считаются без архивных (как на дашборде и в списках).
 // Ответственный — начальник отдела проекта (исполнитель отдела); «последнее обновление» — дата последней записи
 // о проекте в журнале (создан, изменён), а при её отсутствии p.updated_at.
-const selectProject = `SELECT p.id, p.name, p.partner, p.contract, p.stage, COALESCE(p.department_id, 0), COALESCE(d.name, ''),
+const selectProject = `SELECT p.id, p.name, p.partner, p.contract, p.contract_until, p.stage, COALESCE(p.department_id, 0), COALESCE(d.name, ''),
 		COALESCE((SELECT h.full_name FROM users h WHERE h.department_id = p.department_id AND h.role = 'executor'
 			ORDER BY h.id LIMIT 1), ''),
 		p.status, p.progress, p.start_on, p.end_on, p.description, p.created_at,
@@ -26,7 +26,7 @@ const selectProject = `SELECT p.id, p.name, p.partner, p.contract, p.stage, COAL
 
 func scanProject(row interface{ Scan(...any) error }) (models.Project, error) {
 	var p models.Project
-	err := row.Scan(&p.ID, &p.Name, &p.Partner, &p.Contract, &p.Stage, &p.DepartmentID, &p.Department, &p.Head,
+	err := row.Scan(&p.ID, &p.Name, &p.Partner, &p.Contract, &p.ContractUntil, &p.Stage, &p.DepartmentID, &p.Department, &p.Head,
 		&p.Status, &p.Progress, &p.StartOn, &p.EndOn, &p.Description, &p.CreatedAt, &p.UpdatedAt, &p.Assignments)
 	return p, err
 }
@@ -80,9 +80,9 @@ func (r *AssignmentRepository) CreateProject(ctx context.Context, in models.NewP
 
 	var id int
 	err = tx.QueryRow(ctx, `INSERT INTO projects
-			(name, partner, contract, stage, department_id, status, progress, start_on, end_on, description, created_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11) RETURNING id`,
-		in.Name, in.Partner, in.Contract, in.Stage, in.DepartmentID, in.Status, in.Progress, in.StartOn, in.EndOn, in.Description, in.At).Scan(&id)
+			(name, partner, contract, contract_until, stage, department_id, status, progress, start_on, end_on, description, created_at, updated_at)
+		VALUES ($1,$2,$3,$12,$4,$5,$6,$7,$8,$9,$10,$11,$11) RETURNING id`,
+		in.Name, in.Partner, in.Contract, in.Stage, in.DepartmentID, in.Status, in.Progress, in.StartOn, in.EndOn, in.Description, in.At, in.ContractUntil).Scan(&id)
 	if err != nil {
 		return 0, projectWriteError(err)
 	}
@@ -113,9 +113,9 @@ func (r *AssignmentRepository) UpdateProject(ctx context.Context, id int, decide
 		return err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE projects SET name=$2, partner=$3, contract=$4, stage=$5, department_id=$6, status=$7,
-			progress=$8, start_on=$9, end_on=$10, description=$11, updated_at=$12 WHERE id=$1`,
+			progress=$8, start_on=$9, end_on=$10, description=$11, updated_at=$12, contract_until=$13 WHERE id=$1`,
 		id, up.Name, up.Partner, up.Contract, up.Stage, up.DepartmentID, up.Status, up.Progress, up.StartOn, up.EndOn,
-		up.Description, up.At); err != nil {
+		up.Description, up.At, up.ContractUntil); err != nil {
 		return projectWriteError(err)
 	}
 	if err := insertEntityEvents(ctx, tx, "project", id, up.Events); err != nil {

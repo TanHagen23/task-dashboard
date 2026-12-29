@@ -358,6 +358,58 @@ async function runRole(browser, who, mobile = false, lang = "ru") {
     });
   }
 
+  // списки поручений: ответственный (имя и отдел), «кто дал» и дата поручения; отдельной колонки «Отдел» у начальника и помощника нет
+  if (who.role !== "admin") {
+    await step("список поручений: ответственный, кто дал и дата поручения", async () => {
+      const D = lang === "tj" ? tjFlat : ruFlat;
+      await page.goto(`${BASE}${who.role === "executor" ? "/my" : "/assignments"}`);
+      await page.locator("main tbody tr:not(.data-table-empty) td.col-given").first().waitFor({ timeout: 15000 });
+      const rows = await page.locator("main tbody tr:not(.data-table-empty)").evaluateAll((trs) =>
+        trs.map((tr) => ({
+          given: tr.querySelector("td.col-given .cell-person")?.textContent?.trim() ?? "",
+          date: tr.querySelector("td.col-given small")?.textContent?.trim() ?? "",
+          assignee: tr.querySelector("td.col-assignee .cell-person")?.textContent?.trim() ?? "",
+          department: tr.querySelector("td.col-assignee .cell-department")?.textContent?.trim() ?? "",
+        })),
+      );
+      for (const r of rows) {
+        if (!r.given || !/^\d{2}\.\d{2}\.\d{4}$/.test(r.date)) problems.push(`в строке нет «кто дал» или даты поручения: «${r.given}» «${r.date}»`);
+        if (who.role !== "executor" && (!r.assignee || !r.department)) problems.push("в строке нет ответственного или отдела");
+      }
+      if (!mobile) {
+        const heads = (await page.locator("main thead th").allInnerTexts()).map((h) => h.trim().toLowerCase());
+        const has = (key) => heads.includes(D.get(key).toLowerCase());
+        if (!has("assignment.givenByOn")) problems.push("нет колонки «Кто дал · дата поручения»");
+        if (who.role !== "executor" && !has("assignment.assignee")) problems.push("нет колонки «Ответственный»");
+        if (has("assignment.department")) problems.push("осталась отдельная колонка «Отдел»");
+      }
+    });
+  }
+
+  // автообновление: список поручений сам перечитывается через 15 секунд (запрос уходит без действий человека)
+  if (!mobile && who.role === "chief") {
+    await step("автообновление: список перечитывается сам раз в 15 с", async () => {
+      await page.goto(`${BASE}/assignments`);
+      await page.locator("main tbody tr:not(.data-table-empty)").first().waitFor({ timeout: 15000 });
+      const again = page.waitForRequest((r) => r.method() === "GET" && /\/api\/assignments(\?|$)/.test(r.url()), { timeout: 20000 });
+      await again.catch(() => problems.push("за 20 с список не перечитался сам"));
+    });
+  }
+
+  // карточка проекта: поле «Срок договора» (необязательное, без срока — «не указано»)
+  if (who.role === "chief" || who.role === "assistant") {
+    await step("карточка проекта: срок договора", async () => {
+      const D = lang === "tj" ? tjFlat : ruFlat;
+      await page.goto(`${BASE}/projects`);
+      const link = page.locator('main a[href^="/projects/"]').first();
+      await link.waitFor({ timeout: 15000 });
+      await link.click();
+      await page.locator("main dl.fields").waitFor({ timeout: 15000 });
+      const labels = (await page.locator("main dl.fields dt").allInnerTexts()).map((s) => s.trim());
+      if (!labels.includes(D.get("project.contractUntil"))) problems.push("в карточке проекта нет поля «Срок договора»");
+    });
+  }
+
   // окно «Новое поручение» (только открыть и закрыть): «*» у сути, ответственного и срока, которые человек вводит сам;
   // «Кто дал» подставлено (начальник Службы один) и «Проект» по желанию — без неё
   if (who.role === "assistant") {

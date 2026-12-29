@@ -132,7 +132,7 @@ export function AssignmentsPage() {
             empty={empty}
             columns={assignmentColumns({
               detailPath,
-              department: true,
+              who: "full",
               evidence: view.tab === "review",
               actions: (a) => (
                 <RowActions

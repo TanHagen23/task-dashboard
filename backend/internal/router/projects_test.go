@@ -117,6 +117,24 @@ func TestProjectCreateAndUpdateOverHTTP(t *testing.T) {
 	if d.Status != "completed" || len(d.History) != 2 || d.History[1].Action != domain.ActionProjectUpdated {
 		t.Errorf("после правки: %+v", d)
 	}
+	// срок договора: без него в ответе поля нет, после правки — дата, пустая строка снимает срок; тело без поля срок не задаёт
+	if d.ContractUntil != "" {
+		t.Errorf("срок договора не вводили: %q", d.ContractUntil)
+	}
+	withTerm := projectWith("status", `"completed"`)
+	withTerm = strings.Replace(withTerm, `"contract":"Д-1"`, `"contract":"Д-1","contractUntil":"2027-05-31"`, 1)
+	if rec := jsonReq("PUT", "/api/projects/1", withTerm).send(app, s["assistant"]); rec.Code != http.StatusNoContent {
+		t.Fatalf("срок договора: %d %s", rec.Code, rec.Body)
+	}
+	if d = card("assistant"); d.ContractUntil != "2027-05-31" || len(d.History) != 3 {
+		t.Errorf("срок договора в карточке: %q, записей истории %d", d.ContractUntil, len(d.History))
+	}
+	if rec := jsonReq("PUT", "/api/projects/1", projectWith("status", `"completed"`)).send(app, s["assistant"]); rec.Code != http.StatusNoContent {
+		t.Fatalf("снятие срока договора: %d %s", rec.Code, rec.Body)
+	}
+	if d = card("assistant"); d.ContractUntil != "" {
+		t.Errorf("срок договора снят, а в карточке %q", d.ContractUntil)
+	}
 	// то же самое ещё раз: изменений нет
 	rec := jsonReq("PUT", "/api/projects/1", projectWith("status", `"completed"`)).send(app, s["assistant"])
 	if rec.Code != http.StatusUnprocessableEntity || errorCode(t, rec) != "project_no_changes" {
@@ -154,6 +172,7 @@ func TestProjectValidationOverHTTP(t *testing.T) {
 		{"окончание раньше начала", projectWith("endOn", `"2026-11-30"`), 422, "project_dates_order"},
 		{"нет даты начала", projectWith("startOn", `""`), 422, "bad_date"},
 		{"мусор вместо даты", projectWith("endOn", `"завтра"`), 422, "bad_date"},
+		{"мусор вместо срока договора", projectWith("contract", `"Д-1","contractUntil":"осенью"`), 422, "bad_date"},
 	}
 	for _, c := range cases {
 		rec := jsonReq("POST", "/api/projects", c.body).send(app, s["assistant"])

@@ -516,6 +516,7 @@ func (m *MemRepo) UpdateProject(_ context.Context, id int, decide func(models.Pr
 func applyProject(p models.Project, d models.ProjectData, at time.Time) models.Project {
 	start, end := d.StartOn, d.EndOn
 	p.Name, p.Partner, p.Contract, p.Stage = d.Name, d.Partner, d.Contract, d.Stage
+	p.ContractUntil = d.ContractUntil
 	p.DepartmentID, p.Status, p.Progress, p.Description = d.DepartmentID, d.Status, d.Progress, d.Description
 	p.StartOn, p.EndOn, p.UpdatedAt = &start, &end, at
 	return p

@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { t } from "../i18n";
 import { putParam, useQueryParams } from "../shared/router/useQueryParams";
 import { useToast } from "../shared/toast/useToast";
+import { formatDate } from "../shared/format";
 import { Count } from "../shared/ui/Count";
 import type { Column } from "../shared/ui/DataTable";
 import { Icon, type IconName } from "../shared/ui/Icon";
@@ -129,21 +130,29 @@ export const periodDates = (view: { from: string; to: string; setFrom: (v: strin
   { id: "to", label: t("list.dueTo"), value: view.to, min: view.from || undefined, onChange: view.setTo },
 ];
 
-/** Колонки таблицы поручений. department: колонка «Отдел» (у исполнителя он один, колонки нет). */
+/**
+ * Колонки таблицы поручений. who — какие колонки о людях:
+ * «full» (начальник и помощник): «Ответственный» (имя, ниже отдел мелко) и «Кто дал» (имя, ниже дата поручения);
+ * «assignee» (поручения проекта, страница уже): только «Ответственный»;
+ * «mine» (исполнитель): «Кто дал · дата поручения» (ответственный и отдел у него один, колонки нет).
+ */
 export function assignmentColumns({
   detailPath,
-  department,
+  who,
   evidence,
   actions,
 }: {
   detailPath: (id: number) => string;
-  department: boolean;
+  who: "full" | "assignee" | "mine";
   /** Начало текста-доказательства под сутью (вкладка «На проверке»). */
   evidence: boolean;
   actions: (a: AssignmentListItem) => ReactNode;
 }): Column<AssignmentListItem>[] {
+  // в «full» колонок больше всего: поля у ячеек плотнее, иначе на 1280 таблица уходит в прокрутку
+  const tight = who === "full" ? " col-tight" : "";
   const columns: (Column<AssignmentListItem> | false)[] = [
-    { key: "number", header: t("assignment.number"), label: null, className: "col-number", cell: (a) => a.number },
+    // в «full» номер стоит мелко над сутью (как на дашборде): отдельная колонка не оставляла места людям и датам
+    who !== "full" && { key: "number", header: t("assignment.number"), label: null, className: "col-number", cell: (a) => a.number },
     {
       key: "title",
       header: t("assignment.title"),
@@ -151,6 +160,7 @@ export function assignmentColumns({
       className: "col-title",
       cell: (a) => (
         <>
+          {who === "full" && <small className="cell-number">{a.number}</small>}
           <Link className="cell-title" to={detailPath(a.id)}>
             {a.title}
           </Link>
@@ -162,28 +172,42 @@ export function assignmentColumns({
         </>
       ),
     },
-    department && {
-      key: "department",
-      header: t("assignment.department"),
-      className: "col-department",
-      // ответственный (начальник отдела) однозначно следует из отдела: имя — в подсказке, строка ниже
+    who !== "mine" && {
+      key: "assignee",
+      header: t("assignment.assignee"),
+      className: `col-assignee${tight}`,
+      // имя ответственного (начальника отдела), под ним отдел мелко; в подсказке то же целиком
       cell: (a) => (
-        <span className="cell-department" title={`${a.department} · ${a.assignee}`}>
-          {a.department}
+        <span className="cell-stack" title={`${a.assignee} · ${a.department}`}>
+          <span className="cell-person">{a.assignee}</span>
+          <small className="cell-department">{a.department}</small>
         </span>
       ),
     },
-    { key: "status", header: t("assignment.status"), className: "col-fit", cell: (a) => <StatusBadge assignment={a} /> },
+    who !== "assignee" && {
+      key: "givenBy",
+      header: t("assignment.givenByOn"),
+      label: t("assignment.givenBy"),
+      className: `col-given${tight}`,
+      // кто дал, под ним дата поручения мелко
+      cell: (a) => (
+        <span className="cell-stack" title={`${a.givenBy} · ${formatDate(a.givenOn)}`}>
+          <span className="cell-person">{a.givenBy}</span>
+          <small>{formatDate(a.givenOn)}</small>
+        </span>
+      ),
+    },
+    { key: "status", header: t("assignment.status"), className: `col-fit${tight}`, cell: (a) => <StatusBadge assignment={a} /> },
     {
       key: "due",
       header: t("assignment.due"),
-      className: "col-fit",
+      className: `col-fit${tight}`,
       cell: (a) => <DueDate a={a} note={deadlineNote(a)} />,
     },
     {
       key: "progress",
       header: t("assignment.progress"),
-      className: "col-progress",
+      className: `col-progress${tight}`,
       cell: (a) => (
         <div className="progress">
           <progress max={100} value={a.progress} aria-label={t("assignment.progress")} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={a.progress} />
@@ -193,7 +217,7 @@ export function assignmentColumns({
         </div>
       ),
     },
-    { key: "actions", header: t("rowAction.column"), label: null, className: "col-actions", cell: actions },
+    { key: "actions", header: t("rowAction.column"), label: null, className: `col-actions${tight}`, cell: actions },
   ];
   return columns.filter((c): c is Column<AssignmentListItem> => Boolean(c));
 }

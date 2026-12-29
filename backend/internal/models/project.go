@@ -10,36 +10,38 @@ import (
 // У проектов, заведённых до миграции 0004, отдел и даты могут быть пусты (DepartmentID = 0, StartOn/EndOn = nil).
 // Assignments — сколько поручений привязано к проекту (архивные не считаются).
 type Project struct {
-	ID           int
-	Name         string
-	Partner      string
-	Contract     string
-	Stage        string
-	DepartmentID int
-	Department   string
-	Head         string // ответственный: начальник отдела проекта; пусто, если отдела или начальника нет
-	Status       string // domain.ProjectStatuses
-	Progress     int
-	StartOn      *time.Time
-	EndOn        *time.Time
-	Description  string
-	CreatedAt    time.Time
-	UpdatedAt    time.Time // последнее изменение проекта: по журналу (project_created, project_updated)
-	Assignments  int
+	ID            int
+	Name          string
+	Partner       string
+	Contract      string
+	ContractUntil *time.Time // срок договора; необязателен
+	Stage         string
+	DepartmentID  int
+	Department    string
+	Head          string // ответственный: начальник отдела проекта; пусто, если отдела или начальника нет
+	Status        string // domain.ProjectStatuses
+	Progress      int
+	StartOn       *time.Time
+	EndOn         *time.Time
+	Description   string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time // последнее изменение проекта: по журналу (project_created, project_updated)
+	Assignments   int
 }
 
 // ProjectData — поля проекта, которые вводит помощник (одинаковы при создании и правке).
 type ProjectData struct {
-	Name         string
-	Partner      string
-	Contract     string
-	Stage        string
-	DepartmentID int
-	Status       string
-	Progress     int
-	StartOn      time.Time
-	EndOn        time.Time
-	Description  string
+	Name          string
+	Partner       string
+	Contract      string
+	ContractUntil *time.Time // срок договора; nil — не указан
+	Stage         string
+	DepartmentID  int
+	Status        string
+	Progress      int
+	StartOn       time.Time
+	EndOn         time.Time
+	Description   string
 }
 
 // NewProject — что записать при создании проекта одной транзакцией.
@@ -58,13 +60,14 @@ type ProjectUpdate struct {
 
 // ProjectView — проект в ответе API (список, карточка).
 type ProjectView struct {
-	ID           int    `json:"id"`
-	Name         string `json:"name"`
-	Partner      string `json:"partner"`
-	Contract     string `json:"contract"`
-	Stage        string `json:"stage"`
-	DepartmentID int    `json:"departmentId,omitempty"`
-	Department   string `json:"department,omitempty"`
+	ID            int    `json:"id"`
+	Name          string `json:"name"`
+	Partner       string `json:"partner"`
+	Contract      string `json:"contract"`
+	ContractUntil string `json:"contractUntil,omitempty"` // ГГГГ-ММ-ДД; пусто, если срок не указан
+	Stage         string `json:"stage"`
+	DepartmentID  int    `json:"departmentId,omitempty"`
+	Department    string `json:"department,omitempty"`
 	// Head — ответственный: начальник отдела проекта («Имя · отдел» собирает фронт).
 	Head     string `json:"head,omitempty"`
 	Status   string `json:"status"`

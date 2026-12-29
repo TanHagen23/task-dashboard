@@ -22,6 +22,8 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
   white-space: nowrap;
+  /* подпись колонки не человеческий текст: слово не рвётся (общий anywhere из app.css её не касается) */
+  overflow-wrap: normal;
   color: var(--text-muted);
   background: color-mix(in srgb, var(--text) 3%, transparent);
   border-bottom: 1px solid var(--border);

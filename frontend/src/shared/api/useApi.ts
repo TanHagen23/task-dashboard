@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "./http";
 import { markShownInline, useInModal } from "./inlineErrors";
+import { sameData, usePolling } from "./usePolling";
 
 export type State<T> = { status: "loading" } | { status: "error"; code?: string } | { status: "ready"; data: T };
 
 // Загрузка по GET с состояниями «грузится / ошибка / готово».
 // retry показывает «Загрузка…», reload обновляет данные тихо, не убирая их с экрана (после действия).
-export function useApi<T>(path: string): State<T> & { retry: () => void; reload: () => void } {
+// live: true — карточки и списки без фильтров на сервере сами обновляются раз в 15 секунд (usePolling), если данные изменились.
+export function useApi<T>(path: string, { live = false }: { live?: boolean } = {}): State<T> & { retry: () => void; reload: () => void } {
   const [state, setState] = useState<State<T>>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const silent = useRef(false);
@@ -28,6 +30,8 @@ export function useApi<T>(path: string): State<T> & { retry: () => void; reload:
       });
     return () => ctrl.abort();
   }, [path, attempt]);
+
+  usePolling<T>(path, attempt, (data) => setState((s) => (s.status === "ready" && sameData(s.data, data) ? s : { status: "ready", data })), live);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   const reload = useCallback(() => {

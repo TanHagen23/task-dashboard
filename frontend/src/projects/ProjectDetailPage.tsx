@@ -14,7 +14,7 @@ import { Modal } from "../shared/ui/Modal";
 import { EmptyState } from "../shared/ui/State";
 import { describeChange } from "./changes";
 import { ProjectForm } from "./ProjectForm";
-import { ProjectProgress, ProjectStatusBadge, responsibleOf } from "./parts";
+import { contractFull, ProjectProgress, ProjectStatusBadge, responsibleOf } from "./parts";
 import type { ProjectDetail, ProjectEvent } from "./types";
 import "../assignments/assignments.css";
 import "./projects.css";
@@ -25,7 +25,7 @@ const assignmentPath = (id: number) => `/assignments/${id}`;
 // и свёрнутая история изменений. «Изменить» в шапке — по allowed от сервера (сервер проверит роль заново).
 export function ProjectDetailPage() {
   const { id } = useParams();
-  const detail = useApi<ProjectDetail>(`/api/projects/${Number(id)}`);
+  const detail = useApi<ProjectDetail>(`/api/projects/${Number(id)}`, { live: true });
   const loaded = detail.status === "ready" ? detail.data : null;
 
   return (
@@ -33,7 +33,7 @@ export function ProjectDetailPage() {
       width="medium"
       back={{ to: "/projects", label: t("project.back") }}
       title={loaded?.name}
-      subtitle={loaded ? `${loaded.partner} · ${loaded.contract}` : undefined}
+      subtitle={loaded ? `${loaded.partner} · ${contractFull(loaded)}` : undefined}
       actions={loaded && <ProjectActions project={loaded} onChanged={detail.reload} />}
     >
       <Loaded query={detail} notFound={t("project.notFound")}>
@@ -65,7 +65,7 @@ export function ProjectDetailPage() {
                 empty={<EmptyState inline title={t("emptyState.projectOrders.title")} hint={t("emptyState.projectOrders.hint")} />}
                 columns={assignmentColumns({
                   detailPath: assignmentPath,
-                  department: true,
+                  who: "assignee",
                   evidence: false,
                   actions: (a) => (
                     <span className="row-actions">
@@ -119,6 +119,8 @@ function Fields({ p }: { p: ProjectDetail }) {
       <dd>{p.partner}</dd>
       <dt>{t("project.contract")}</dt>
       <dd>{p.contract}</dd>
+      <dt>{t("project.contractUntil")}</dt>
+      <dd>{p.contractUntil ? formatDate(p.contractUntil) : none}</dd>
       <dt>{t("project.stage")}</dt>
       <dd>{p.stage}</dd>
       <dt>{t("project.head")}</dt>

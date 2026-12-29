@@ -18,7 +18,9 @@ type Result struct {
 	Departments, Users, Projects, Assignments, Events int // сколько строк добавлено
 	// ProjectsFilled — проекты, заведённые до миграции 0004, у которых пустые новые поля (отдел, даты, описание):
 	// сид заполняет только пустое, заполненное не трогает.
-	ProjectsFilled     int
+	ProjectsFilled int
+	// ContractsFilled — проекты набора, у которых срок договора был пуст (до миграции 0007): он проставлен.
+	ContractsFilled    int
 	SkippedAssignments int // уже были в БД
 	ExistingUsers      int // демо-пользователи, что уже были в БД: их пароль и роль сид не меняет
 	// ForeignAssignments — в БД уже есть поручения, а демо-набора среди них нет. Такую базу сид не трогает:
@@ -100,10 +102,10 @@ func Run(ctx context.Context, pool *pgxpool.Pool, clk clock.Clock, password stri
 	projectIDs := make([]int, len(plan.Projects))
 	for i, p := range plan.Projects {
 		tag, err := tx.Exec(ctx, `INSERT INTO projects
-				(name, partner, contract, stage, department_id, status, progress, start_on, end_on, description, created_at, updated_at)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (name) DO NOTHING`,
+				(name, partner, contract, contract_until, stage, department_id, status, progress, start_on, end_on, description, created_at, updated_at)
+			VALUES ($1,$2,$3,$13,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (name) DO NOTHING`,
 			p.Name, p.Partner, p.Contract, p.Stage, deptIDs[p.Dept], p.Status, p.Progress, p.StartOn, p.EndOn, p.Description,
-			p.CreatedAt, p.UpdatedAt)
+			p.CreatedAt, p.UpdatedAt, p.ContractUntil)
 		if err != nil {
 			return res, fmt.Errorf("проект %q: %w", p.Name, err)
 		}
@@ -123,6 +125,15 @@ func Run(ctx context.Context, pool *pgxpool.Pool, clk clock.Clock, password stri
 			}
 			filled = tag.RowsAffected() > 0
 			res.ProjectsFilled += int(tag.RowsAffected())
+		}
+		if !inserted {
+			// проект из времён до 0007: срок договора пуст, заполняем; заполненное (и введённое помощником) не трогаем
+			tag, err := tx.Exec(ctx, `UPDATE projects SET contract_until = $2 WHERE id = $1 AND contract_until IS NULL`,
+				projectIDs[i], p.ContractUntil)
+			if err != nil {
+				return res, fmt.Errorf("проект %q: %w", p.Name, err)
+			}
+			res.ContractsFilled += int(tag.RowsAffected())
 		}
 		if inserted || filled {
 			if err := insertProjectEvents(ctx, tx, projectIDs[i], p, userIDs["assistant"], &res); err != nil {

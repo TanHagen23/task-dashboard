@@ -204,6 +204,63 @@ func TestProjectNameIsUnique(t *testing.T) {
 	_ = first
 }
 
+// Срок договора необязателен: пустой — «не указан», дата хранится и попадает в историю как было → стало.
+func TestProjectContractUntil(t *testing.T) {
+	e := newProjectEnv()
+	id, err := e.projects.Create(ctx, assistant, validProject()) // без срока
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := e.projects.Detail(ctx, chief, id); d.ContractUntil != "" {
+		t.Errorf("срок договора не вводили, а в карточке %q", d.ContractUntil)
+	}
+
+	in := validProject()
+	in.ContractUntil = " 2027-06-30 "
+	if err := e.projects.Update(ctx, assistant, id, in); err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := e.projects.Detail(ctx, chief, id); d.ContractUntil != "2027-06-30" {
+		t.Errorf("срок договора в карточке: %q", d.ContractUntil)
+	}
+	changes, _ := e.repo.ProjectEvents(id)[1].Details["changes"].([]projectChange)
+	if want := []projectChange{{Field: "contractUntil", To: "2027-06-30"}}; !slices.Equal(changes, want) {
+		t.Errorf("история: %+v, ожидалось %+v", changes, want)
+	}
+
+	// перенос и снятие срока тоже в истории
+	in.ContractUntil = "2027-09-30"
+	if err := e.projects.Update(ctx, assistant, id, in); err != nil {
+		t.Fatal(err)
+	}
+	in.ContractUntil = ""
+	if err := e.projects.Update(ctx, assistant, id, in); err != nil {
+		t.Fatal(err)
+	}
+	ev := e.repo.ProjectEvents(id)
+	moved, _ := ev[2].Details["changes"].([]projectChange)
+	cleared, _ := ev[3].Details["changes"].([]projectChange)
+	if !slices.Equal(moved, []projectChange{{Field: "contractUntil", From: "2027-06-30", To: "2027-09-30"}}) ||
+		!slices.Equal(cleared, []projectChange{{Field: "contractUntil", From: "2027-09-30"}}) {
+		t.Errorf("перенос %+v, снятие %+v", moved, cleared)
+	}
+	if d, _ := e.projects.Detail(ctx, chief, id); d.ContractUntil != "" {
+		t.Errorf("срок договора снят, а в карточке %q", d.ContractUntil)
+	}
+
+	// не дата — отказ, ничего не меняется
+	in.ContractUntil = "через год"
+	is(t, e.projects.Update(ctx, assistant, id, in), models.ErrBadDate)
+	other := in
+	other.Name = "Другой"
+	if _, err := e.projects.Create(ctx, assistant, other); err == nil {
+		t.Error("проект со сроком договора «через год» создан")
+	}
+	if len(e.repo.ProjectEvents(id)) != 4 {
+		t.Errorf("отказ записан в историю: %d событий", len(e.repo.ProjectEvents(id)))
+	}
+}
+
 func TestProjectUpdateWritesHistory(t *testing.T) {
 	e := newProjectEnv()
 	id, _ := e.projects.Create(ctx, assistant, validProject())

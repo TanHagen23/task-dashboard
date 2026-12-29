@@ -96,7 +96,7 @@ export function MyAssignmentsPage() {
             empty={empty}
             columns={assignmentColumns({
               detailPath,
-              department: false,
+              who: "mine",
               evidence: false,
               actions: (a) => <RowActions a={a} detailPath={detailPath} onChanged={reload} />,
             })}

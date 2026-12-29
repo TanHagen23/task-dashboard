@@ -76,6 +76,33 @@
   min-width: var(--col-title-min);
 }
 
+.data-table .cell-number {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.data-table .col-assignee,
+.data-table .col-given {
+  min-width: var(--col-person-min);
+}
+
+/* длинный заголовок («Кто дал · дата поручения») переносится, а не растягивает колонку */
+.data-table th.col-assignee,
+.data-table th.col-given {
+  white-space: normal;
+}
+
+/* имя не длиннее двух строк, под ним отдел или дата поручения мелко: строка таблицы не растёт */
+.data-table .cell-person {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 .data-table .col-progress {
   width: var(--col-progress);
 }

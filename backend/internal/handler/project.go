@@ -46,16 +46,17 @@ func (h *ProjectHandler) Get(w http.ResponseWriter, r *http.Request) {
 // projectBody — тело создания и правки. Процент приходит сырым значением: в int отсутствующее поле и null
 // молча стали бы нулём.
 type projectBody struct {
-	Name         string          `json:"name"`
-	Partner      string          `json:"partner"`
-	Contract     string          `json:"contract"`
-	Stage        string          `json:"stage"`
-	DepartmentID int             `json:"departmentId"`
-	Status       string          `json:"status"`
-	Progress     json.RawMessage `json:"progress"`
-	StartOn      string          `json:"startOn"`
-	EndOn        string          `json:"endOn"`
-	Description  string          `json:"description"`
+	Name          string          `json:"name"`
+	Partner       string          `json:"partner"`
+	Contract      string          `json:"contract"`
+	ContractUntil string          `json:"contractUntil"`
+	Stage         string          `json:"stage"`
+	DepartmentID  int             `json:"departmentId"`
+	Status        string          `json:"status"`
+	Progress      json.RawMessage `json:"progress"`
+	StartOn       string          `json:"startOn"`
+	EndOn         string          `json:"endOn"`
+	Description   string          `json:"description"`
 }
 
 func (b projectBody) input() (service.ProjectInput, error) {
@@ -64,7 +65,7 @@ func (b projectBody) input() (service.ProjectInput, error) {
 		return service.ProjectInput{}, models.ErrProjectProgressInvalid
 	}
 	return service.ProjectInput{
-		Name: b.Name, Partner: b.Partner, Contract: b.Contract, Stage: b.Stage, DepartmentID: b.DepartmentID,
+		Name: b.Name, Partner: b.Partner, Contract: b.Contract, ContractUntil: b.ContractUntil, Stage: b.Stage, DepartmentID: b.DepartmentID,
 		Status: b.Status, Progress: progress, StartOn: b.StartOn, EndOn: b.EndOn, Description: b.Description,
 	}, nil
 }

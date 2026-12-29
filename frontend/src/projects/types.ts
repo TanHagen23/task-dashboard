@@ -13,6 +13,7 @@ export interface Project {
   name: string;
   partner: string; // компания-партнёр
   contract: string; // номер договора
+  contractUntil?: string; // срок договора, ГГГГ-ММ-ДД; необязателен
   stage: string;
   departmentId?: number; // нет у проектов, заведённых до карточки проекта
   department?: string;
@@ -29,7 +30,7 @@ export interface Project {
 }
 
 export interface ProjectChange {
-  field: string; // name, partner, contract, stage, department, status, progress, startOn, endOn, description
+  field: string; // name, partner, contract, contractUntil, stage, department, status, progress, startOn, endOn, description
   from?: string; // у описания значений нет
   to?: string;
 }
@@ -53,6 +54,7 @@ export interface ProjectInput {
   name: string;
   partner: string;
   contract: string;
+  contractUntil: string; // пусто — срок не указан
   stage: string;
   departmentId: number;
   status: ProjectStatus;

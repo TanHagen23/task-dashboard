@@ -71,8 +71,8 @@ func run(cmd string) error {
 		if res.ExistingUsers > 0 {
 			log.Printf("пароли существующих пользователей не изменены (таких: %d); чтобы войти по новому паролю, заведите новую базу", res.ExistingUsers)
 		}
-		log.Printf("сид: отделов +%d, пользователей +%d, проектов +%d (дополнено старых: %d), поручений +%d (уже были: %d), событий +%d",
-			res.Departments, res.Users, res.Projects, res.ProjectsFilled, res.Assignments, res.SkippedAssignments, res.Events)
+		log.Printf("сид: отделов +%d, пользователей +%d, проектов +%d (дополнено старых: %d, срок договора проставлен: %d), поручений +%d (уже были: %d), событий +%d",
+			res.Departments, res.Users, res.Projects, res.ProjectsFilled, res.ContractsFilled, res.Assignments, res.SkippedAssignments, res.Events)
 		return nil
 
 	case "serve":

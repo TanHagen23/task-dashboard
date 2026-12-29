@@ -107,6 +107,9 @@ func projectView(p models.Project, today time.Time, actor models.User) models.Pr
 		UpdatedAt: stampTime(p.UpdatedAt), Assignments: p.Assignments,
 		Allowed: []domain.Command{}, // в JSON пустой список, а не null
 	}
+	if p.ContractUntil != nil {
+		v.ContractUntil = p.ContractUntil.Format(time.DateOnly)
+	}
 	if p.StartOn != nil {
 		v.StartOn = p.StartOn.Format(time.DateOnly)
 	}
@@ -134,16 +137,17 @@ func projectDeadline(status string, end, today time.Time) *domain.Deadline {
 
 // ProjectInput — поля формы проекта как их прислал клиент.
 type ProjectInput struct {
-	Name         string
-	Partner      string
-	Contract     string
-	Stage        string
-	DepartmentID int
-	Status       string
-	Progress     int
-	StartOn      string // ГГГГ-ММ-ДД
-	EndOn        string
-	Description  string
+	Name          string
+	Partner       string
+	Contract      string
+	ContractUntil string // ГГГГ-ММ-ДД; пусто — срок договора не указан
+	Stage         string
+	DepartmentID  int
+	Status        string
+	Progress      int
+	StartOn       string // ГГГГ-ММ-ДД
+	EndOn         string
+	Description   string
 }
 
 // Create заводит проект. Только помощник.
@@ -202,6 +206,13 @@ func (s *ProjectService) validate(ctx context.Context, in ProjectInput) (models.
 	}
 	if d.Contract, err = required(in.Contract, maxProjectContractRunes, models.ErrProjectContractRequired, models.ErrProjectContractTooLong); err != nil {
 		return d, err
+	}
+	if until := strings.TrimSpace(in.ContractUntil); until != "" {
+		day, err := parseDay(until)
+		if err != nil {
+			return d, err
+		}
+		d.ContractUntil = &day
 	}
 	if d.Stage, err = required(in.Stage, maxProjectStageRunes, models.ErrProjectStageRequired, models.ErrProjectStageTooLong); err != nil {
 		return d, err
@@ -272,6 +283,7 @@ func projectChanges(cur models.Project, next models.ProjectData, nextDepartment 
 	add("name", cur.Name, next.Name)
 	add("partner", cur.Partner, next.Partner)
 	add("contract", cur.Contract, next.Contract)
+	add("contractUntil", day(cur.ContractUntil), day(next.ContractUntil))
 	add("stage", cur.Stage, next.Stage)
 	add("department", cur.Department, nextDepartment)
 	add("status", cur.Status, next.Status)

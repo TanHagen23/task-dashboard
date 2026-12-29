@@ -74,12 +74,17 @@ function columns(actions: (p: Project) => ReactNode): Column<Project>[] {
       className: "col-partner col-tight",
       // договор мелко под компанией: отдельная колонка не помещалась на 1280
       cell: (p) => (
-        <>
+        <span className="cell-stack">
           {p.partner}
           <small className="project-contract" title={t("project.contract")}>
             {p.contract}
           </small>
-        </>
+          {p.contractUntil && (
+            <small className="project-contract" title={t("project.contractUntil")}>
+              {t("project.contractUntilShort", { date: formatDate(p.contractUntil) })}
+            </small>
+          )}
+        </span>
       ),
     },
     {
@@ -138,7 +143,7 @@ function columns(actions: (p: Project) => ReactNode): Column<Project>[] {
 // Создаёт и правит только помощник (окно); сервер проверяет роль сам, иконка «Изменить» — по allowed от сервера.
 export function ProjectsPage() {
   const { role } = useUser();
-  const list = useApi<{ items: Project[] }>("/api/projects");
+  const list = useApi<{ items: Project[] }>("/api/projects", { live: true });
   const view = useProjectParams();
   const [dialog, setDialog] = useState<{ open: boolean; project?: Project }>({ open: false });
   const close = () => setDialog((d) => ({ ...d, open: false }));

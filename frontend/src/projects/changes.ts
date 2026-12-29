@@ -9,6 +9,7 @@ const FIELD_LABELS: Record<string, MessageKey> = {
   name: "project.name",
   partner: "project.partner",
   contract: "project.contract",
+  contractUntil: "project.contractUntil",
   stage: "project.stage",
   department: "project.department",
   status: "project.status",
@@ -31,6 +32,7 @@ export function valueText(field: string, value: string | undefined): string {
       return tryT(`projectStatus.${value}`) ?? value;
     case "progress":
       return `${value}%`;
+    case "contractUntil":
     case "startOn":
     case "endOn":
       return formatDate(value);

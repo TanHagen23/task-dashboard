@@ -76,6 +76,9 @@ func TestPlanIsConsistent(t *testing.T) {
 			if pr.Dept < 0 || pr.Dept >= len(p.Departments) || pr.EndOn.Before(pr.StartOn) || pr.Description == "" {
 				t.Errorf("проект %q: отдел %d, даты %v — %v, описание %q", pr.Name, pr.Dept, pr.StartOn, pr.EndOn, pr.Description)
 			}
+			if pr.ContractUntil.IsZero() || pr.ContractUntil.Before(pr.StartOn) {
+				t.Errorf("проект %q: срок договора %v не задан или раньше начала", pr.Name, pr.ContractUntil)
+			}
 			if pr.CreatedAt.After(pr.UpdatedAt) || pr.Events[0].Action != domain.ActionProjectCreated {
 				t.Errorf("проект %q: история начинается не с «создан» или создан позже обновления", pr.Name)
 			}

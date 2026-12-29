@@ -21,7 +21,7 @@ import "./assignments.css";
 export function AssignmentDetailPage() {
   const { id } = useParams();
   const { role } = useUser();
-  const detail = useApi<AssignmentDetail>(`/api/assignments/${Number(id)}`);
+  const detail = useApi<AssignmentDetail>(`/api/assignments/${Number(id)}`, { live: true });
   // заголовок появляется вместе с данными; ссылка «назад» есть и при загрузке, и при ошибке
   const loaded = detail.status === "ready" ? detail.data : null;
   // из архивной карточки «назад» ведёт во вкладку «Архив» (её видят начальник и помощник)

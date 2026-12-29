@@ -526,6 +526,11 @@ export const ru = {
     shortName: "Проект",
     partner: "Компания-партнёр",
     contract: "Договор",
+    contractUntil: "Срок договора",
+    // в списке под номером договора: «до 31.03.2027»; в карточке «Договор: № Д-2026/014 до 31.03.2027» (без срока — только номер)
+    contractUntilShort: "до {date}",
+    contractFull: "Договор: № {number} до {date}",
+    contractFullNoDate: "Договор: № {number}",
     stage: "Этап",
     progress: "Исполнение",
     status: "Статус",

@@ -41,8 +41,9 @@ type SubmissionPlan struct {
 // ProjectPlan — проект. Статус и процент вводятся вручную, как в самом приложении.
 type ProjectPlan struct {
 	Name, Partner, Contract, Stage string
-	Dept                           int    // ответственный отдел: индекс в Plan.Departments
-	Status                         string // domain.ProjectStatuses
+	ContractUntil                  time.Time // срок договора
+	Dept                           int       // ответственный отдел: индекс в Plan.Departments
+	Status                         string    // domain.ProjectStatuses
 	Progress                       int
 	StartOn, EndOn                 time.Time
 	Description                    string
@@ -98,6 +99,7 @@ var users = []UserPlan{
 // создания). Пустой prevStatus — статус не менялся, в записи только процент.
 type projectSpec struct {
 	name, partner, contract, stage string
+	contractIn                     int // срок договора: через сколько дней от сегодняшнего (после окончания проекта)
 	dept                           int
 	status                         string
 	progress                       int
@@ -110,15 +112,15 @@ type projectSpec struct {
 
 // Компании и договоры вымышленные.
 var projectSpecs = []projectSpec{
-	{"Модернизация магистральной сети", "ООО «Сигнал-Строй»", "Д-2026/014", "Монтаж оборудования", 0, "in_work", 68, 130, 45,
+	{"Модернизация магистральной сети", "ООО «Сигнал-Строй»", "Д-2026/014", "Монтаж оборудования", 120, 0, "in_work", 68, 130, 45,
 		"Замена магистральных узлов и прокладка новых линий между районными центрами.", 134, 2, "", 62},
-	{"Связь в горных районах", "ООО «Высота-Связь»", "Д-2026/021", "Строительство вышек", 1, "at_risk", 32, 150, 20,
+	{"Связь в горных районах", "ООО «Высота-Связь»", "Д-2026/021", "Строительство вышек", 75, 1, "at_risk", 32, 150, 20,
 		"Вышки и базовые станции для посёлков, где сейчас нет устойчивой связи. Есть риск не успеть до снега.", 155, 5, "delayed", 35},
-	{"Единый центр обращений", "АО «Контакт-Сервис»", "Д-2026/009", "Опытная эксплуатация", 2, "on_track", 84, 200, 12,
+	{"Единый центр обращений", "АО «Контакт-Сервис»", "Д-2026/009", "Опытная эксплуатация", 40, 2, "on_track", 84, 200, 12,
 		"Единый номер и рабочие места операторов для приёма обращений абонентов.", 205, 1, "", 78},
-	{"Резервное электропитание узлов связи", "ООО «ЭнергоУзел»", "Д-2026/017", "Поставка оборудования", 0, "delayed", 46, 140, -3,
+	{"Резервное электропитание узлов связи", "ООО «ЭнергоУзел»", "Д-2026/017", "Поставка оборудования", 25, 0, "delayed", 46, 140, -3,
 		"Источники бесперебойного питания и аккумуляторы для узлов связи. Поставка оборудования отстаёт от графика.", 145, 3, "in_work", 50},
-	{"Обновление сайта и онлайн-обращения", "ООО «Веб-Студия Линия»", "Д-2026/025", "Разработка", 5, "delayed", 55, 90, 60,
+	{"Обновление сайта и онлайн-обращения", "ООО «Веб-Студия Линия»", "Д-2026/025", "Разработка", 150, 5, "delayed", 55, 90, 60,
 		"Новый сайт Службы и форма онлайн-обращений абонентов.", 95, 4, "on_track", 60},
 }
 
@@ -311,7 +313,8 @@ func Build(now time.Time) Plan {
 		created := clock.At(clock.AddDays(today, -ps.createdAgo), 10)
 		pr := ProjectPlan{
 			Name: ps.name, Partner: ps.partner, Contract: ps.contract, Stage: ps.stage, Dept: ps.dept,
-			Status: ps.status, Progress: ps.progress, Description: ps.description,
+			ContractUntil: clock.AddDays(today, ps.contractIn),
+			Status:        ps.status, Progress: ps.progress, Description: ps.description,
 			StartOn: clock.AddDays(today, -ps.startAgo), EndOn: clock.AddDays(today, ps.endIn),
 			CreatedAt: created, UpdatedAt: updated,
 			Events: []EventPlan{{Actor: ActorAssistant, Action: domain.ActionProjectCreated, At: created, Details: map[string]any{}}},
