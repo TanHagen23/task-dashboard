@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { t } from "../../i18n";
+import { t, useLocale } from "../../i18n";
 import { errorText } from "../api/errorText";
 import { setApiNoticeHandler } from "../api/http";
 import { isShownInline } from "../api/inlineErrors";
@@ -30,6 +30,7 @@ const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)"
 
 // Стоит на корне приложения, выше роутера: тост переживает переход на другую страницу.
 export function ToastProvider({ children }: { children: ReactNode }) {
+  useLocale(); // подписи области тостов и кнопки «закрыть» меняются вместе с языком
   const [items, setItems] = useState<Item[]>([]);
   const [polite, setPolite] = useState<Announcement | null>(null);
   const [assertive, setAssertive] = useState<Announcement | null>(null);

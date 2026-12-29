@@ -1,0 +1,86 @@
+/* Переключатель языка РУ / ТҶ (shared/layout/LanguageSwitch). Цвета, отступы и размеры — из theme.css. */
+
+.topbar-end {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-left: auto; /* отодвигает правую группу (колокольчик, язык, меню пользователя) вправо */
+  min-width: 0;
+}
+
+.lang-switch {
+  display: flex;
+  flex: none;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+
+.lang-switch button {
+  font: inherit;
+  font-size: var(--font-badge);
+  font-weight: 600;
+  min-width: var(--icon-button-size);
+  height: calc(var(--icon-button-size) - 2px);
+  min-height: var(--tap-min); /* на телефоне, где переключатель стоит на странице входа, не ниже 44px */
+  padding: 0 var(--space-2);
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.lang-switch button:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+.lang-switch button[aria-pressed="true"] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  cursor: default;
+}
+
+/* в шапке на узком экране места нет: язык выбирают в меню пользователя */
+@media (max-width: 820px) {
+  .topbar .lang-switch {
+    display: none;
+  }
+}
+
+/* пункты языка в меню пользователя */
+.user-menu-group {
+  display: grid;
+}
+
+.user-menu-lang {
+  min-height: var(--tap-min);
+}
+
+.user-menu-lang[aria-current="true"] {
+  color: var(--accent);
+}
+
+.user-menu-lang-mark {
+  display: inline-grid;
+  place-items: center;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  flex: none;
+}
+
+/* на экранах без меню (вход, «не найдено») переключатель стоит в правом верхнем углу */
+.center-screen {
+  position: relative;
+}
+
+.center-lang {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+}
+
+/* на узком экране у центральных экранов шапки нет, поэтому здесь переключатель остаётся виден */
+.center-screen .lang-switch {
+  display: flex;
+}

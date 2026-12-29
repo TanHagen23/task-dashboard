@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } f
 import { useAuth, useUser } from "../../auth/AuthContext";
 import { t } from "../../i18n";
 import { Icon } from "../ui/Icon";
+import { LanguageMenuItems, useNarrowScreen } from "./LanguageSwitch";
 
 const ITEMS = '[role="menuitem"]:not([disabled])';
 
@@ -22,6 +23,8 @@ export function UserMenu() {
   const menuId = useId();
   const headId = useId();
   const role = t(`role.${user.role}`);
+  // до 820px переключатель языка не помещается в шапку и стоит в этом меню
+  const narrow = useNarrowScreen();
 
   const close = useCallback(() => {
     setOpen(false);
@@ -107,6 +110,12 @@ export function UserMenu() {
           <span className="muted">{user.login}</span>
         </div>
         <div className="user-menu-separator" role="separator" />
+        {narrow && (
+          <>
+            <LanguageMenuItems />
+            <div className="user-menu-separator" role="separator" />
+          </>
+        )}
         <button type="button" role="menuitem" tabIndex={-1} className="user-menu-item user-menu-logout" onClick={() => void onLogout()}>
           <Icon name="logout" />
           <span>{t("auth.logout")}</span>

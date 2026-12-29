@@ -1,3 +1,4 @@
+import { Fragment, type ReactNode } from "react";
 import { BrowserRouter, Route, Routes } from "react-router";
 import { AssignmentDetailPage } from "./assignments/AssignmentDetailPage";
 import { AssignmentsPage } from "./assignments/AssignmentsPage";
@@ -11,6 +12,7 @@ import {
 } from "./auth/guards";
 import { LoginPage } from "./auth/LoginPage";
 import { sections } from "./auth/roles";
+import { useLocale } from "./i18n";
 import { DashboardPage } from "./dashboard/DashboardPage";
 import { DepartmentsPage } from "./departments/DepartmentsPage";
 import { JournalPage } from "./journal/JournalPage";
@@ -58,6 +60,13 @@ const subPages = [
   },
 ];
 
+// Смена языка пересоздаёт всё под ней: тексты берутся через t() при отрисовке, и так обновляются сразу все,
+// включая таблицы и окна с мемоизированными колонками. Сессия (AuthProvider), адрес и тосты стоят выше и сохраняются.
+function LocaleBoundary({ children }: { children: ReactNode }) {
+  const locale = useLocale();
+  return <Fragment key={locale}>{children}</Fragment>;
+}
+
 export function App() {
   return (
     <ErrorBoundary>
@@ -65,30 +74,32 @@ export function App() {
       <ToastProvider>
         <BrowserRouter>
           <AuthProvider>
-            <SessionGate>
-              <Routes>
-                <Route path="/login" element={<LoginPage />} />
-                <Route
-                  element={
-                    <RequireAuth>
-                      <AppLayout />
-                    </RequireAuth>
-                  }
-                >
-                  {[...pages, ...subPages].map((p) => (
-                    <Route
-                      key={p.path}
-                      path={p.path}
-                      element={
-                        <RequireRole roles={p.roles}>{p.element}</RequireRole>
-                      }
-                    />
-                  ))}
-                  <Route path="/" element={<HomeRedirect />} />
-                </Route>
-                <Route path="*" element={<NotFoundPage />} />
-              </Routes>
-            </SessionGate>
+            <LocaleBoundary>
+              <SessionGate>
+                <Routes>
+                  <Route path="/login" element={<LoginPage />} />
+                  <Route
+                    element={
+                      <RequireAuth>
+                        <AppLayout />
+                      </RequireAuth>
+                    }
+                  >
+                    {[...pages, ...subPages].map((p) => (
+                      <Route
+                        key={p.path}
+                        path={p.path}
+                        element={
+                          <RequireRole roles={p.roles}>{p.element}</RequireRole>
+                        }
+                      />
+                    ))}
+                    <Route path="/" element={<HomeRedirect />} />
+                  </Route>
+                  <Route path="*" element={<NotFoundPage />} />
+                </Routes>
+              </SessionGate>
+            </LocaleBoundary>
           </AuthProvider>
         </BrowserRouter>
       </ToastProvider>

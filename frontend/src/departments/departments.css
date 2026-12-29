@@ -13,6 +13,8 @@
 
 .data-table th.col-count {
   text-align: right;
+  /* длинные подписи («Мӯҳлаташ гузашт») переносятся на вторую строку, иначе таблица не помещается на 1280 */
+  white-space: normal;
 }
 
 .data-table .col-load {

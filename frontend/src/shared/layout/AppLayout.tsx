@@ -7,6 +7,7 @@ import { t } from "../../i18n";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { Icon } from "../ui/Icon";
 import { Footer } from "./Footer";
+import { LanguageSwitch } from "./LanguageSwitch";
 import { UserMenu } from "./UserMenu";
 
 const FOCUSABLE = "a[href], button:not([disabled])";
@@ -104,9 +105,12 @@ function Topbar({
       </button>
       {/* пометка про данные живёт в шапке, а не рядом с заголовком страницы */}
       <span className="sample-badge">{t("app.sampleBadge")}</span>
-      {/* у администратора поручений нет, и колокольчик ему не нужен (сервер отвечает ему 403) */}
-      {role !== "admin" && <Bell />}
-      <UserMenu />
+      <div className="topbar-end">
+        {/* у администратора поручений нет, и колокольчик ему не нужен (сервер отвечает ему 403) */}
+        {role !== "admin" && <Bell />}
+        <LanguageSwitch />
+        <UserMenu />
+      </div>
     </header>
   );
 }

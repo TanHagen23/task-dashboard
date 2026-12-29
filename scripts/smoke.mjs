@@ -7,34 +7,58 @@
 //   SMOKE_URL        адрес приложения, по умолчанию http://127.0.0.1:5173
 //   SMOKE_PASSWORD   пароль демо-пользователей; по умолчанию SEED_PASSWORD из окружения или backend/.env.
 //                    Без пароля тест использует быстрый вход по ролям, если сервер запущен с APP_ENV=dev
+//   SMOKE_LANGS      ru,tj (по умолчанию оба) или ru
 //   SMOKE_HEADED=1   показывать окно браузера
 //   SMOKE_CHANNEL    msedge или chrome, если не установлен Chromium от Playwright (npx playwright install chromium)
 //
-// Каждая роль проходит дважды: на 1440 (десктоп) и на 390 (телефон: меню выезжает по кнопке, у каждой страницы проверяются
-// зоны нажатия не ниже 44 px).
+// Каждая роль проходит на 1440 (десктоп) и на 390 (телефон: меню выезжает по кнопке, у каждой страницы проверяются
+// зоны нажатия не ниже 44 px) и на двух языках: русском и таджикском (ТҶ). Таджикский обход начинается с переключения
+// языка на странице входа, потом тот же обход разделов. SMOKE_LANGS=ru пропускает таджикский (быстрый прогон).
+// На каждой странице проверяется, что на экран не попал «сырой» ключ словаря (nav.users) и, в таджикском режиме,
+// русская строка интерфейса (данные, введённые людьми, и сид остаются по-русски и не считаются).
 //
 // Что считается сбоем: ошибка в консоли браузера, необработанное исключение страницы, ответ API 4xx/5xx
 // (кроме 401 от /api/auth/me до входа), видимый текст ошибки или тост-ошибка, горизонтальная прокрутка,
 // любой изменяющий запрос, кроме входа и выхода (такой запрос блокируется и тоже считается сбоем).
 import { chromium } from "playwright";
 import { settings } from "./lib/env.mjs";
+import { flatten, loadDicts } from "./lib/i18n.mjs";
 
 const BASE = (process.env.SMOKE_URL ?? "http://127.0.0.1:5173").replace(/\/$/, "");
 const env = settings();
 const PASSWORD = process.env.SMOKE_PASSWORD ?? env.SEED_PASSWORD;
 
-// executor: быстрый вход (кнопка «Исполнитель») входит под одним из начальников отделов, поэтому логин задан явно
+// executor: быстрый вход (кнопка «Исполнитель») входит под одним из начальников отделов, поэтому логин задан явно.
+// quick — номер кнопки быстрого входа (порядок как в LoginPage: chief, assistant, executor, admin; подписи зависят от языка).
 const ROLES = [
-  { role: "chief", login: "chief", quick: "Начальник Службы" },
-  { role: "assistant", login: "assistant", quick: "Помощник" },
-  { role: "executor", login: "head_network", quick: "Исполнитель" },
+  { role: "chief", login: "chief", quick: 0 },
+  { role: "assistant", login: "assistant", quick: 1 },
+  { role: "executor", login: "head_network", quick: 2 },
   // администратор: только «Пользователи»; список и страница пользователя читаются, окна открываются и закрываются, ничего не создаётся
-  { role: "admin", login: "admin", quick: "Администратор" },
+  { role: "admin", login: "admin", quick: 3 },
 ];
+
+const LANGS = (process.env.SMOKE_LANGS ?? "ru,tj").split(",").map((s) => s.trim()).filter((s) => s === "ru" || s === "tj");
+const HTML_LANG = { ru: "ru", tj: "tg" };
+
+// подписи, на которые опираются шаги (остальное находится по атрибутам и не зависит от языка)
+const TEXT = {
+  ru: { newAssignment: "Новое поручение", add: "Добавить", showPassword: "Показать пароль", logout: "Выйти", chiefOfDept: "Начальник отдела", executor: "Исполнитель" },
+  tj: { newAssignment: "Супориши нав", add: "Илова кардан", showPassword: "Нишон додани парол", logout: "Баромадан", chiefOfDept: "Сардори шӯъба", executor: "Иҷрокунанда" },
+};
+
+// словари: «сырые» ключи и русские строки интерфейса, которым нечего делать на таджикском экране
+const dicts = await loadDicts();
+const ruFlat = flatten(dicts.ru);
+const tjFlat = flatten(dicts.tj);
+const RAW_KEY = new RegExp(`\\b(?:${Object.keys(dicts.ru).join("|")})\\.[A-Za-z_]+(?:\\.[A-Za-z_]+)*\\b`);
+const RU_ONLY = [...ruFlat]
+  .filter(([key, v]) => !v.includes("{") && /[А-Яа-яЁё]/.test(v) && tjFlat.get(key) !== v)
+  .map(([, v]) => v);
 
 const ALLOWED_WRITES = ["/api/auth/login", "/api/auth/dev-login", "/api/auth/logout"];
 const ERROR_TEXT =
-  /Не удалось|Сервер недоступен|Что-то пошло не так|Нет связи|Нет доступа к этому разделу|Страница не найдена|Поручение не найдено|Проект не найден/;
+  /Не удалось|Сервер недоступен|Что-то пошло не так|Нет связи|Нет доступа к этому разделу|Страница не найдена|Поручение не найдено|Проект не найден|Маълумот бор карда нашуд|Сервер дастнорас|Чизе хато рафт|Бо сервер алоқа нест|Ба ин бахш дастрасӣ нест|Саҳифа ёфт нашуд|Супориш ёфт нашуд|Лоиҳа ёфт нашуд/;
 
 // списки, у которых есть карточки, и списки с вкладками (адреса меню)
 const LISTS = new Set(["/assignments", "/projects", "/my", "/users"]);
@@ -66,8 +90,28 @@ async function settle(page) {
   await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
 }
 
-/** Что на странице не так прямо сейчас (текст, тосты, прокрутка). */
-async function pageProblems(page) {
+/** Что на странице не так прямо сейчас (текст, тосты, прокрутка, сырые ключи, русские вставки в таджикском). */
+async function pageProblems(page, lang = "ru") {
+  const found = await page.evaluate(
+    ({ pattern, rawKey, ruOnly, tj }) => {
+      const out = [];
+      const text = document.body.innerText;
+      const raw = new RegExp(rawKey).exec(text);
+      if (raw) out.push(`на экране ключ словаря «${raw[0]}»`);
+      if (tj) {
+        const lines = text.split(/\n+/).map((x) => x.trim());
+        const leaks = ruOnly.filter((v) => (v.length >= 14 ? text.includes(v) : lines.includes(v)));
+        if (leaks.length) out.push(`русский текст в таджикском интерфейсе: «${leaks.slice(0, 3).join("», «")}»`);
+        if (document.documentElement.lang !== "tg") out.push(`lang у html: ${document.documentElement.lang}, ожидалось tg`);
+      } else if (document.documentElement.lang !== "ru") out.push(`lang у html: ${document.documentElement.lang}, ожидалось ru`);
+      return out;
+    },
+    { pattern: ERROR_TEXT.source, rawKey: RAW_KEY.source, ruOnly: RU_ONLY, tj: lang === "tj" },
+  );
+  return [...found, ...(await pageErrors(page))];
+}
+
+async function pageErrors(page) {
   return page.evaluate((pattern) => {
     const out = [];
     const re = new RegExp(pattern);
@@ -87,12 +131,13 @@ async function pageProblems(page) {
 async function login(page, who) {
   await page.goto(`${BASE}/login`);
   await page.waitForSelector('input[name="login"]');
+  if (page.__lang === "tj") await chooseOnLogin(page);
   if (PASSWORD) {
     await page.fill('input[name="login"]', who.login);
     await page.fill('input[name="password"]', PASSWORD);
     await page.click('button[type="submit"]');
   } else {
-    const quick = page.locator('[data-testid="quick-login"] button', { hasText: who.quick });
+    const quick = page.locator('[data-testid="quick-login"] button').nth(who.quick);
     if (!(await quick.count())) {
       fail("нет пароля (SMOKE_PASSWORD или SEED_PASSWORD) и быстрого входа (нужен APP_ENV=dev на сервере)");
     }
@@ -102,6 +147,12 @@ async function login(page, who) {
 }
 
 const TAP_MIN = 44;
+
+/** Язык выбирают на самой странице входа (запоминается в localStorage, дальше он тот же). */
+async function chooseOnLogin(page) {
+  await page.locator('.center-lang [data-lang="tj"]').click();
+  await page.waitForFunction(() => document.documentElement.lang === "tg");
+}
 
 /** Видимые кнопки, значки и ссылки ниже 44 px (поля ввода на телефоне уже 44). Возвращает короткие описания. */
 const smallTargets = () => {
@@ -121,10 +172,12 @@ const smallTargets = () => {
   return [...new Set(out)];
 };
 
-async function runRole(browser, who, mobile = false) {
-  const tag = mobile ? `${who.role} (390)` : who.role;
+async function runRole(browser, who, mobile = false, lang = "ru") {
+  const tag = `${who.role}${mobile ? " (390)" : ""}${lang === "tj" ? " [ТҶ]" : ""}`;
+  const L = TEXT[lang];
   const context = await browser.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 }, locale: "ru-RU" });
   const page = await context.newPage();
+  page.__lang = lang;
   let problems = [];
   let loggedIn = false;
 
@@ -156,7 +209,7 @@ async function runRole(browser, who, mobile = false) {
     try {
       await action();
       await settle(page);
-      problems.push(...(await pageProblems(page)));
+      problems.push(...(await pageProblems(page, lang)));
     } catch (err) {
       problems.push(`шаг не выполнен: ${String(err.message).split("\n")[0]}`);
     }
@@ -289,8 +342,8 @@ async function runRole(browser, who, mobile = false) {
       const project = await rowsOf("project_updated");
       for (const r of project) if (!r.details.includes("→")) problems.push(`у «Проект изменён» нет «было → стало»: «${r.details.trim()}»`);
       const progress = await rowsOf("order_progress_changed"); // это делает исполнитель
-      if (!progress.some((r) => r.who.includes("Начальник отдела"))) problems.push("у исполнителя нет подписи «Начальник отдела»");
-      if (progress.some((r) => /Исполнитель$/.test(r.who.trim()))) problems.push("у исполнителя осталась подпись «Исполнитель»");
+      if (!progress.some((r) => r.who.includes(L.chiefOfDept))) problems.push(`у исполнителя нет подписи «${L.chiefOfDept}»`);
+      if (progress.some((r) => new RegExp(`${L.executor}$`).test(r.who.trim()))) problems.push(`у исполнителя осталась подпись «${L.executor}»`);
     });
   }
 
@@ -310,7 +363,7 @@ async function runRole(browser, who, mobile = false) {
   if (who.role === "assistant") {
     await step("окно «Новое поручение»: звёздочки у обязательных полей", async () => {
       await openSection("/assignments");
-      await page.getByRole("button", { name: "Новое поручение" }).click();
+      await page.getByRole("button", { name: L.newAssignment }).click();
       const dialog = page.locator('[role="dialog"]');
       await dialog.locator('select[data-field="assignee"] option').nth(1).waitFor({ state: "attached", timeout: 15000 });
       const starred = await dialog.locator(".field-wrap").evaluateAll((ws) =>
@@ -333,7 +386,7 @@ async function runRole(browser, who, mobile = false) {
   if (who.role === "admin") {
     await step("окно «Новый пользователь»: звёздочки, пароль скрыт, отдел только у начальника отдела", async () => {
       await openSection("/users");
-      await page.getByRole("button", { name: "Добавить" }).click();
+      await page.getByRole("button", { name: L.add }).click();
       const dialog = page.locator('[role="dialog"]');
       await dialog.locator('input[data-field="fullName"]').waitFor({ state: "visible", timeout: 15000 });
       const starred = () =>
@@ -343,7 +396,7 @@ async function runRole(browser, who, mobile = false) {
       if ((await starred()).join() !== "fullName,login,password,passwordRepeat,role") problems.push(`звёздочки у полей: ${(await starred()).join() || "нет"}`);
       const type = (name) => dialog.locator(`input[data-field="${name}"]`).getAttribute("type");
       if ((await type("password")) !== "password" || (await type("passwordRepeat")) !== "password") problems.push("пароль не скрыт по умолчанию");
-      await dialog.getByRole("button", { name: "Показать пароль" }).first().click();
+      await dialog.getByRole("button", { name: L.showPassword }).first().click();
       if ((await type("password")) !== "text") problems.push("«показать пароль» не показывает пароль");
       if (await dialog.locator('select[data-field="department"]').isEnabled()) problems.push("отдел доступен до выбора роли «Начальник отдела»");
       await dialog.locator('select[data-field="role"]').selectOption("executor");
@@ -369,9 +422,33 @@ async function runRole(browser, who, mobile = false) {
     });
   }
 
+  // переключатель языка: на десктопе в шапке, на телефоне в меню пользователя; выбор запоминается, адрес и сессия остаются
+  await step("язык: переключение РУ ↔ ТҶ без перезагрузки", async () => {
+    const other = lang === "ru" ? "tj" : "ru";
+    const switchTo = async (l) => {
+      if (mobile) {
+        await page.locator('button[aria-haspopup="menu"]').last().click();
+        await page.locator(`.user-menu [data-lang="${l}"]`).click();
+      } else {
+        await page.locator(`.topbar .lang-switch [data-lang="${l}"]`).click();
+      }
+      await page.waitForFunction((x) => document.documentElement.lang === x, HTML_LANG[l]);
+      await settle(page);
+    };
+    const url = page.url();
+    await page.evaluate(() => (window.__smokeMarker = 1));
+    await switchTo(other);
+    if ((await page.evaluate(() => window.__smokeMarker)) !== 1) problems.push("страница перезагрузилась при смене языка");
+    if (page.url() !== url) problems.push(`адрес изменился: ${page.url()}`);
+    if ((await page.evaluate(() => localStorage.getItem("td.locale"))) !== other) problems.push("выбор языка не сохранён в localStorage");
+    problems.push(...(await pageProblems(page, other)));
+    await switchTo(lang);
+    if ((await page.evaluate(() => localStorage.getItem("td.locale"))) !== lang) problems.push("возврат языка не сохранён");
+  });
+
   await step("меню пользователя и выход", async () => {
     await page.locator('button[aria-haspopup="menu"]').last().click();
-    await page.getByRole("menuitem", { name: "Выйти" }).click();
+    await page.getByRole("menuitem", { name: L.logout }).click();
     await page.waitForURL("**/login");
   });
   loggedIn = false;
@@ -386,10 +463,12 @@ const browser = await chromium.launch({
 
 try {
   for (const who of ROLES) {
-    console.log(`\n${who.role} (${PASSWORD ? who.login : "быстрый вход"}), десктоп и 390`);
+    console.log(`\n${who.role} (${PASSWORD ? who.login : "быстрый вход"}), десктоп и 390, языки: ${LANGS.join(", ")}`);
     const from = results.length;
-    await runRole(browser, who);
-    await runRole(browser, who, true);
+    for (const lang of LANGS) {
+      await runRole(browser, who, false, lang);
+      await runRole(browser, who, true, lang);
+    }
     let shown = "";
     for (const r of results.slice(from)) {
       if (r.role !== shown) console.log(`  — ${(shown = r.role)}`);
